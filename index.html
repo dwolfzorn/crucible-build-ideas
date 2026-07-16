@@ -79,6 +79,23 @@ body {
   flex: 1 1 240px;
 }
 
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.filter-field span {
+  font-size: 0.7rem;
+  color: #a59f8e;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.filter-field select {
+  width: 100%;
+}
+
 .result-count {
   margin-bottom: 0.75rem;
   color: #a59f8e;
@@ -91,52 +108,167 @@ body {
   padding: 0.75rem 1rem;
   margin-bottom: 0.6rem;
   background: #201f1a;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.talent-card:hover {
+  border-color: #c9a857;
 }
 
 .talent-card h3, .talent-card h4 {
   margin: 0 0 0.25rem;
   font-size: 1rem;
   color: #c9a857;
+  overflow-wrap: anywhere;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-bottom: 0.5rem;
+}
+
+.pill {
+  display: inline-block;
+  font-size: 0.7rem;
+  line-height: 1.4;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid #3a362c;
+  border-radius: 999px;
+  color: #a59f8e;
+  white-space: nowrap;
+}
+
+.pill--tier, .pill--type {
+  border-color: #3a362c;
+  color: #c9c3b4;
+}
+
+.pill--training {
+  border-color: #c9a857;
+  color: #c9a857;
 }
 
 .meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
   font-size: 0.8rem;
   color: #a59f8e;
   margin-bottom: 0.6rem;
+  overflow-wrap: anywhere;
 }
 
 .meta span {
-  margin-right: 0.75rem;
+  display: block;
 }
 
 .talent-card p {
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: 0.9rem;
   line-height: 1.4;
 }
 
-.spell-components {
+.spell-card {
+  position: relative;
+  overflow: auto;
+}
+
+.spell-equation {
+  float: right;
+  margin: 0 0 0.5rem 0.75rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #3a362c;
+  border-radius: 6px;
+  background: #14130f;
+}
+
+.spell-equation-label {
+  font-size: 0.65rem;
+  color: #a59f8e;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 0.4rem;
+}
+
+.spell-equation-terms {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
-  margin-top: 0.5rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid #3a362c;
+  align-items: flex-start;
+  gap: 0.5rem;
 }
 
-.spell-component-group {
-  font-size: 0.85rem;
-  min-width: 180px;
+.spell-eq-term {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
 }
 
-.spell-component-group ul {
-  margin: 0.2rem 0 0;
-  padding-left: 1.1rem;
+.spell-eq-term-label {
+  font-size: 0.65rem;
+  color: #a59f8e;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
-.spell-component-missing {
+.spell-eq-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.spell-eq-term--empty {
   color: #a59f8e;
   font-style: italic;
+  font-size: 0.75rem;
+}
+
+.spell-eq-chip {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.8rem;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.spell-eq-chip--rune {
+  background: rgba(218, 18, 6, 0.15);
+  border-color: #da1206;
+  color: #ff8a7a;
+}
+
+.spell-eq-chip--gesture {
+  background: rgba(10, 237, 236, 0.12);
+  border-color: #0aedec;
+  color: #7ff4f3;
+}
+
+.spell-eq-chip--inflection {
+  background: rgba(228, 32, 251, 0.12);
+  border-color: #e420fb;
+  color: #ee8bfd;
+}
+
+.spell-eq-op {
+  align-self: center;
+  color: #a59f8e;
+  font-weight: 600;
+}
+
+.spell-eq-chip-op {
+  align-self: center;
+  color: #a59f8e;
+  font-size: 0.65rem;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
 .cb-tab-nav {
@@ -210,6 +342,7 @@ body {
   stroke: #0b0909;
   stroke-width: 3;
   cursor: pointer;
+  opacity: 0.4;
   transition: opacity 0.15s ease;
 }
 
@@ -220,6 +353,17 @@ body {
 .tte-node--selected {
   stroke: #c9a857;
   stroke-width: 6;
+  opacity: 1;
+}
+
+.tte-node--filtered {
+  stroke: #ffffff;
+  stroke-width: 6;
+  opacity: 1;
+}
+
+.tte-node--filtered.tte-node--selected {
+  stroke: #c9a857;
 }
 
 .cb-explorer .tte-node {
@@ -284,17 +428,48 @@ body {
   flex: 0 0 240px;
 }
 
-.tree-sidebar h3 {
+.tree-sidebar--right {
+  width: 420px;
+  flex: 0 0 420px;
+}
+
+.tree-sidebar--right .filters input[type="text"] {
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+.tree-sidebar--right .filters .filter-field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.tree-sidebar--right .filters .filter-field:has(#ts-tier) {
+  flex-grow: 0.6;
+}
+
+.tree-sidebar--right .filters .filter-field:has(#ts-training) {
+  flex-grow: 1.6;
+}
+
+.tree-sidebar--right .filters select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.4rem 0.3rem;
+  font-size: 0.8rem;
+}
+
+.tree-sidebar h3,
+.panel-title {
   margin: 0 0 0.25rem;
   color: #c9a857;
   font-size: 1rem;
 }
 
-.off-tree-list {
-  margin: 0;
-  padding-left: 1.2rem;
+.panel-description {
+  margin: 0 0 1rem;
+  color: #a59f8e;
   font-size: 0.85rem;
-  line-height: 1.5;
+  line-height: 1.4;
 }
 
 .selected-talents-card {
@@ -518,6 +693,14 @@ body {
   font-size: 0.72rem;
   line-height: 1.3;
   color: #c9c3b4;
+}
+
+.talent-card .tte-popout-ability strong {
+  font-size: 0.9rem;
+}
+
+.talent-card .tte-popout-ability span {
+  font-size: 0.9rem;
 }
 
 .tte-popout-line {
@@ -1582,7 +1765,7 @@ window.TALENTS = [
   {
     "id": "berserker0000000",
     "name": "Berserker",
-    "description": "You revel in the thrill of combat, hurling yourself into the fray with reckless abandon.",
+    "description": "You revel in the thrill of combat, hurling yourself into the fray with reckless abandon. While @Condition[enraged] you may still spend Focus on any action which is not a spell.",
     "nodeIds": [
       "sig3.toughness.strength"
     ],
@@ -1940,7 +2123,7 @@ window.TALENTS = [
     "actions": [
       {
         "name": "Clarify Intent",
-        "description": "You explain your intentions to an ally within 12 feet. Make an Diplomacy skill attack against your ally's Madness Threshold. If successful they gain +1 Focus and +1 Boon to actions made within the next Round."
+        "description": "You explain your intentions to an ally within 12 feet. Make an Diplomacy skill attack against your ally's Madness Threshold. If successful they gain +1 Focus and +1 Boon to actions made during their next turn."
       }
     ],
     "file": "Clarify_Intent_clarifyintent000.yml"
@@ -2260,7 +2443,7 @@ window.TALENTS = [
   {
     "id": "counterspell0000",
     "name": "Counterspell",
-    "description": "You immediately react to a spell being cast and compose a rune and gesture designed to unravel and negate the spellcraft of an enemy mage. Playtest Notes This action can now be used in playtesting, but it is not yet fully automated . The Counterspell can be performed, but it is up to the Gamemaster to manually reverse a previously applied spell and to manually deduct its Action and Focus cost. These steps of the overall Counterspell workflow will be automated in a subsequent update such that a confirmed Counterspell will also confirm the spell that was countered, but with its effects removed.",
+    "description": "You immediately react to a spell being cast and compose a rune and gesture designed to unravel and negate the spellcraft of an enemy mage.",
     "nodeIds": [
       "preint1"
     ],
@@ -3152,7 +3335,7 @@ window.TALENTS = [
   {
     "id": "extolldeeds00000",
     "name": "Extoll Deeds",
-    "description": "You inspire courage within your allies by extolling the heroic deeds of a companion. You may react by composing a verse, making a quip, or shouting a battle cry when an ally you can see Incapacitates or achieves a Critical Hit against an enemy creature. The celebration of these heroic deeds restores the Morale of your allies within 6 spaces.",
+    "description": "You inspire courage within your allies by extolling the heroic deeds of a companion. You may react by composing a verse, making a quip, or shouting a battle cry when an ally you can see Incapacitates or achieves a Critical Hit against an enemy creature. The celebration of these heroic deeds restores the Morale of your allies within 10 feet.",
     "nodeIds": [
       "pre2a"
     ],
@@ -3183,7 +3366,7 @@ window.TALENTS = [
   {
     "id": "eyeofthestorm000",
     "name": "Eye of the Storm",
-    "description": "After you Delay your Turn, gain +2 Boons on any Strike or Spell attack against an enemy that you allowed to act before you that Round. TODO: Needs automation. For now apply boons manually.",
+    "description": "After you Delay your Turn, gain +2 Boons on any Strike or Spell attack against an enemy that you allowed to act before you that Round.",
     "nodeIds": [
       "wis1a"
     ],
@@ -6604,7 +6787,7 @@ window.TALENTS = [
     "actions": [
       {
         "name": "Pinning Shot",
-        "description": "You Strike from distance. The attack is Difficult , however if your target is it it becomes @Condition[restrained] until the end of their next Turn."
+        "description": "You Strike from distance. The attack is @Rule[action.difficult], however if your target is hit they become @Condition[restrained] until the end of their next Turn ."
       }
     ],
     "file": "Pinning_Shot_pinningshot00000.yml"
@@ -14025,7 +14208,10 @@ function uniqueSorted(values) {
   return [...new Set(values)].sort();
 }
 
-function matches(talent, {query, tier, type, ability, training}) {
+function matches(talent, {query, tier, type, ability, training, talentIds}) {
+  if ( talentIds ) {
+    return talentIds.has(talent.id);
+  }
   if ( query ) {
     const actionText = talent.actions.flatMap(a => [a.name, a.description]);
     const haystack = [talent.name, talent.description, ...actionText].join(" ").toLowerCase();
@@ -14046,227 +14232,80 @@ function matches(talent, {query, tier, type, ability, training}) {
   return true;
 }
 
-function renderTalentCard(talent) {
-  const placementSummary = talent.placements
-    .map(p => `${p.id} (tier ${p.tier}, ${p.type}${p.abilities.length ? `, ${p.abilities.join("/")}` : ""})`)
-    .join("; ") || "no tree placement";
-  const bits = [`<span>nodes: ${escapeHtml(placementSummary)}</span>`];
-  if ( talent.training ) bits.push(`<span>training: ${escapeHtml(talent.training)} (rank ${talent.trainingRank})</span>`);
-  if ( talent.rune || talent.gesture || talent.inflection ) {
-    bits.push(`<span>spellcraft: ${escapeHtml(talent.rune || "-")}/${escapeHtml(talent.gesture || "-")}/${escapeHtml(talent.inflection || "-")}</span>`);
-  }
-  if ( talent.actions.length ) bits.push(`<span>actions: ${escapeHtml(talent.actions.map(a => a.name).join(", "))}</span>`);
-  return `
-    <div class="talent-card">
-      <h3>${escapeHtml(talent.name)} <small>[${escapeHtml(talent.id)}]</small></h3>
-      <div class="meta">${bits.join("")}</div>
-      <p>${escapeHtml(talent.description)}</p>
-    </div>
-  `;
-}
-
-(window.CrucibleTools = window.CrucibleTools || []).push({
-  id: "talent-search",
-  label: "Talent tree search",
-
-  async mount(container) {
-    const talents = window.TALENTS;
-    if ( !talents ) {
-      container.innerHTML = `<p>Could not load talent data. Run <code>npm run talents:build</code> first to generate <code>tools/web/talents-data.js</code>.</p>`;
-      return;
-    }
-
-    const tiers = uniqueSorted(talents.flatMap(t => t.placements.map(p => p.tier)));
-    const types = uniqueSorted(talents.flatMap(t => t.placements.map(p => p.type)));
-    const abilities = uniqueSorted(talents.flatMap(t => t.placements.flatMap(p => p.abilities)));
-    const trainings = uniqueSorted(talents.map(t => t.training).filter(Boolean));
-
-    const optionList = values => values.map(v => `<option value="${escapeHtml(String(v))}">${escapeHtml(String(v))}</option>`).join("");
-
-    container.innerHTML = `
-      <h2>Talent Search</h2>
-      <div class="filters">
-        <input type="text" id="ts-query" placeholder="Search name, description, actions...">
-        <select id="ts-tier"><option value="">Any tier</option>${optionList(tiers)}</select>
-        <select id="ts-type"><option value="">Any type</option>${optionList(types)}</select>
-        <select id="ts-ability"><option value="">Any ability</option>${optionList(abilities)}</select>
-        <select id="ts-training"><option value="">Any training</option>${optionList(trainings)}</select>
-      </div>
-      <div class="result-count" id="ts-count"></div>
-      <div id="ts-results"></div>
-    `;
-
-    const query = container.querySelector("#ts-query");
-    const tier = container.querySelector("#ts-tier");
-    const type = container.querySelector("#ts-type");
-    const ability = container.querySelector("#ts-ability");
-    const training = container.querySelector("#ts-training");
-    const results = container.querySelector("#ts-results");
-    const count = container.querySelector("#ts-count");
-
-    function render() {
-      const filters = {
-        query: query.value.trim().toLowerCase(),
-        tier: tier.value,
-        type: type.value,
-        ability: ability.value,
-        training: training.value
-      };
-      const filtered = talents.filter(t => matches(t, filters));
-      count.textContent = `${filtered.length} of ${talents.length} talents`;
-      results.innerHTML = filtered.map(renderTalentCard).join("") || "<p>No talents matched.</p>";
-    }
-
-    for ( const el of [query, tier, type, ability, training] ) el.addEventListener("input", render);
-    render();
-  }
-});
-
-  </script>
-  <script>
-(function() {
-  const {escapeHtml, renderActions} = window.CrucibleTreeView;
-
-  function uniqueSorted(values) {
-    return [...new Set(values)].sort();
-  }
-
-  function matches(spell, {query, rune, gesture, inflection}) {
-    if ( query ) {
-      const componentText = [...spell.runes, ...spell.gestures, ...spell.inflections]
-        .flatMap(c => [c.label, ...c.grantedBy.map(t => t.name)]);
-      const actionText = spell.actions.flatMap(a => [a.name, a.description]);
-      const haystack = [spell.name, spell.description, ...componentText, ...actionText].join(" ").toLowerCase();
-      if ( !haystack.includes(query) ) return false;
-    }
-    if ( rune && !spell.runes.some(c => c.id === rune) ) return false;
-    if ( gesture && !spell.gestures.some(c => c.id === gesture) ) return false;
-    if ( inflection && !spell.inflections.some(c => c.id === inflection) ) return false;
-    return true;
-  }
-
-  function renderComponentGroup(label, components) {
-    if ( !components.length ) {
-      return `<div class="spell-component-group"><strong>${escapeHtml(label)}:</strong> <span class="spell-component-missing">none defined</span></div>`;
-    }
-    const items = components.map(c => {
-      const grantedBy = c.grantedBy.length
-        ? c.grantedBy.map(t => escapeHtml(t.name)).join(" or ")
-        : `<span class="spell-component-missing">no talent grants this</span>`;
-      return `<li><strong>${escapeHtml(c.label)}</strong> — ${grantedBy}</li>`;
-    }).join("");
-    return `
-      <div class="spell-component-group">
-        <strong>${escapeHtml(label)}</strong> (need one of):
-        <ul>${items}</ul>
-      </div>
-    `;
-  }
-
-  function renderSpellCard(spell) {
-    return `
-      <div class="talent-card">
-        <h3>${escapeHtml(spell.name)} <small>[${escapeHtml(spell.id)}]</small></h3>
-        <p>${escapeHtml(spell.description)}</p>
-        <div class="spell-components">
-          ${renderComponentGroup("Rune", spell.runes)}
-          ${renderComponentGroup("Gesture", spell.gestures)}
-          ${renderComponentGroup("Inflection", spell.inflections)}
-        </div>
-        ${renderActions(spell.actions)}
-      </div>
-    `;
-  }
-
-  (window.CrucibleTools = window.CrucibleTools || []).push({
-    id: "spell-search",
-    label: "Iconic spell search",
-
-    async mount(container) {
-      const spells = window.SPELLS;
-      if ( !spells ) {
-        container.innerHTML = `<p>Could not load spell data. Run <code>npm run talents:build</code> first to generate <code>tools/web/spells-data.js</code>.</p>`;
-        return;
-      }
-
-      const runes = uniqueSorted(spells.flatMap(s => s.runes.map(c => c.id)))
-        .map(id => spells.flatMap(s => s.runes).find(c => c.id === id));
-      const gestures = uniqueSorted(spells.flatMap(s => s.gestures.map(c => c.id)))
-        .map(id => spells.flatMap(s => s.gestures).find(c => c.id === id));
-      const inflections = uniqueSorted(spells.flatMap(s => s.inflections.map(c => c.id)))
-        .map(id => spells.flatMap(s => s.inflections).find(c => c.id === id));
-
-      const optionList = components => components
-        .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.label)}</option>`).join("");
-
-      container.innerHTML = `
-        <h2>Iconic Spell Search</h2>
-        <div class="filters">
-          <input type="text" id="ss-query" placeholder="Search name, description, components...">
-          <select id="ss-rune"><option value="">Any rune</option>${optionList(runes)}</select>
-          <select id="ss-gesture"><option value="">Any gesture</option>${optionList(gestures)}</select>
-          <select id="ss-inflection"><option value="">Any inflection</option>${optionList(inflections)}</select>
-        </div>
-        <div class="result-count" id="ss-count"></div>
-        <div id="ss-results"></div>
-      `;
-
-      const query = container.querySelector("#ss-query");
-      const rune = container.querySelector("#ss-rune");
-      const gesture = container.querySelector("#ss-gesture");
-      const inflection = container.querySelector("#ss-inflection");
-      const results = container.querySelector("#ss-results");
-      const count = container.querySelector("#ss-count");
-
-      function render() {
-        const filters = {
-          query: query.value.trim().toLowerCase(),
-          rune: rune.value,
-          gesture: gesture.value,
-          inflection: inflection.value
-        };
-        const filtered = spells.filter(s => matches(s, filters));
-        count.textContent = `${filtered.length} of ${spells.length} iconic spells`;
-        results.innerHTML = filtered.map(renderSpellCard).join("") || "<p>No spells matched.</p>";
-      }
-
-      for ( const el of [query, rune, gesture, inflection] ) el.addEventListener("input", render);
-      render();
-    }
-  });
-})();
-
-  </script>
-  <script>
 (function() {
   const {
     POPOUT_TRUNCATE_LENGTH, ABILITY_COLORS,
-    escapeHtml, createSvgEl, buildGraph, fitToView, activatePanZoom, renderPopouts, renderActions
+    createSvgEl, buildGraph, fitToView, activatePanZoom, renderPopouts, renderActions
   } = window.CrucibleTreeView;
 
+  function abilityPill(ability) {
+    const color = ABILITY_COLORS[ability] || "#a59f8e";
+    return `<span class="pill pill--ability" style="border-color:${color};color:${color}">${escapeHtml(ability)}</span>`;
+  }
+
+  function renderTalentCard(talent) {
+    const pills = [];
+    for ( const p of talent.placements ) {
+      pills.push(`<span class="pill pill--tier">tier ${escapeHtml(String(p.tier))}</span>`);
+      pills.push(`<span class="pill pill--type">${escapeHtml(p.type)}</span>`);
+      for ( const a of p.abilities ) pills.push(abilityPill(a));
+    }
+    if ( talent.training ) pills.push(`<span class="pill pill--training">${escapeHtml(talent.training)} (rank ${talent.trainingRank})</span>`);
+
+    const lines = [];
+    const placementSummary = talent.placements.map(p => p.id).join(", ") || "no tree placement";
+    lines.push(`<span>nodes: ${escapeHtml(placementSummary)}</span>`);
+    if ( talent.rune || talent.gesture || talent.inflection ) {
+      lines.push(`<span>spellcraft: ${escapeHtml(talent.rune || "-")}/${escapeHtml(talent.gesture || "-")}/${escapeHtml(talent.inflection || "-")}</span>`);
+    }
+    if ( talent.actions.length ) lines.push(`<span>actions: ${escapeHtml(talent.actions.map(a => a.name).join(", "))}</span>`);
+
+    return `
+      <div class="talent-card" data-talent-id="${escapeHtml(talent.id)}">
+        <h3>${escapeHtml(talent.name)} <small>[${escapeHtml(talent.id)}]</small></h3>
+        ${pills.length ? `<div class="pills">${pills.join("")}</div>` : ""}
+        <div class="meta">${lines.join("")}</div>
+        <p>${escapeHtml(talent.description)}</p>
+      </div>
+    `;
+  }
+
   (window.CrucibleTools = window.CrucibleTools || []).push({
-    id: "talent-tree-explorer",
-    label: "Talent tree explorer",
+    id: "talent-search",
+    label: "Talent search",
 
     async mount(container) {
-      const nodes = window.TREE_NODES;
       const talents = window.TALENTS;
-      if ( !nodes || !talents ) {
-        container.innerHTML = `<p>Could not load tree data. Run <code>npm run talents:build</code> first to generate <code>tools/web/tree-data.js</code> and <code>talents-data.js</code>.</p>`;
+      const nodes = window.TREE_NODES;
+      if ( !talents || !nodes ) {
+        container.innerHTML = `<p>Could not load talent data. Run <code>npm run talents:build</code> first to generate <code>tools/web/talents-data.js</code> and <code>tools/web/tree-data.js</code>.</p>`;
         return;
       }
 
       const nodeById = new Map(nodes.map(n => [n.id, n]));
       const talentById = new Map(talents.map(t => [t.id, t]));
       const onTreeNodes = nodes.filter(n => n.onTree);
-      const offTreeTalents = talents.filter(t => t.placements.length && t.placements.every(p => !p.onTree));
+
+      const tiers = uniqueSorted(talents.flatMap(t => t.placements.map(p => p.tier)));
+      const types = uniqueSorted(talents.flatMap(t => t.placements.map(p => p.type)));
+      const abilities = uniqueSorted(talents.flatMap(t => t.placements.flatMap(p => p.abilities)));
+      const trainings = uniqueSorted(talents.map(t => t.training).filter(Boolean));
+
+      const optionList = values => values.map(v => `<option value="${escapeHtml(String(v))}">${escapeHtml(String(v))}</option>`).join("");
 
       container.innerHTML = `
         <div class="tree-explorer">
-          <aside class="tree-sidebar tree-sidebar--left">
-            <h3>Off-tree talents</h3>
-            <p class="meta">${offTreeTalents.length} talents with no fixed tree position</p>
-            <ul class="off-tree-list">${offTreeTalents.map(t => `<li>${escapeHtml(t.name)}</li>`).join("")}</ul>
+          <aside class="tree-sidebar tree-sidebar--right">
+            <h3>Talent Search</h3>
+            <div class="filters">
+              <input type="text" id="ts-query" placeholder="Search name, description, actions...">
+              <label class="filter-field"><span>Tier</span><select id="ts-tier"><option value="">Any</option>${optionList(tiers)}</select></label>
+              <label class="filter-field"><span>Type</span><select id="ts-type"><option value="">Any</option>${optionList(types)}</select></label>
+              <label class="filter-field"><span>Ability</span><select id="ts-ability"><option value="">Any</option>${optionList(abilities)}</select></label>
+              <label class="filter-field"><span>Training</span><select id="ts-training"><option value="">Any</option>${optionList(trainings)}</select></label>
+            </div>
+            <div class="result-count" id="ts-count"></div>
+            <div id="ts-results"></div>
           </aside>
           <div class="tree-viewport" id="tte-viewport">
             <svg id="tte-svg"></svg>
@@ -14327,28 +14366,223 @@ function renderTalentCard(talent) {
       };
       const {wasDragged} = activatePanZoom(svg, g, getState, setState);
 
+      // --- Search panel, wired to the tree ---
+
+      const query = container.querySelector("#ts-query");
+      const tier = container.querySelector("#ts-tier");
+      const type = container.querySelector("#ts-type");
+      const ability = container.querySelector("#ts-ability");
+      const training = container.querySelector("#ts-training");
+      const results = container.querySelector("#ts-results");
+      const count = container.querySelector("#ts-count");
+
+      let nodeTalentIds = null;
+
+      const hasActiveFilters = () => Boolean(nodeTalentIds || query.value.trim() || tier.value || type.value || ability.value || training.value);
+
+      function highlightFilteredNodes(filteredTalents) {
+        const active = hasActiveFilters();
+        const filteredNodeIds = new Set(filteredTalents.flatMap(t => t.nodeIds));
+        for ( const shape of nodeG.querySelectorAll(".tte-node") ) {
+          const isMatch = active && filteredNodeIds.has(shape.dataset.nodeId);
+          shape.classList.toggle("tte-node--filtered", isMatch);
+        }
+      }
+
+      function renderSearch() {
+        const filters = {
+          query: query.value.trim().toLowerCase(),
+          tier: tier.value,
+          type: type.value,
+          ability: ability.value,
+          training: training.value,
+          talentIds: nodeTalentIds
+        };
+        const filtered = talents.filter(t => matches(t, filters));
+        count.textContent = `${filtered.length} of ${talents.length} talents`;
+        results.innerHTML = filtered.map(renderTalentCard).join("") || "<p>No talents matched.</p>";
+        highlightFilteredNodes(filtered);
+      }
+
+      for ( const el of [query, tier, type, ability, training] ) {
+        el.addEventListener("input", () => {
+          nodeTalentIds = null;
+          renderSearch();
+        });
+      }
+
+      results.addEventListener("click", e => {
+        const card = e.target.closest(".talent-card");
+        if ( !card ) return;
+        const talent = talentById.get(card.dataset.talentId);
+        const node = talent?.nodeIds.map(id => nodeById.get(id)).find(Boolean);
+        if ( !node ) return;
+        selectNode(node.id);
+      });
+
+      function selectNode(id) {
+        for ( const el of nodeG.querySelectorAll(".tte-node--selected") ) el.classList.remove("tte-node--selected");
+        if ( selectedNode?.id !== id ) expandedIds.clear();
+        const shape = nodeG.querySelector(`[data-node-id="${CSS.escape(id)}"]`);
+        shape?.classList.add("tte-node--selected");
+        selectedNode = nodeById.get(id);
+        refreshPopouts();
+
+        // Filter search results down to this node's talent(s).
+        query.value = "";
+        tier.value = "";
+        type.value = "";
+        ability.value = "";
+        training.value = "";
+        nodeTalentIds = new Set(selectedNode.talentIds);
+        renderSearch();
+      }
+
       container.querySelector("#tte-reset").addEventListener("click", () => {
         selectedNode = null;
         expandedIds.clear();
+        nodeTalentIds = null;
         for ( const el of nodeG.querySelectorAll(".tte-node--selected") ) el.classList.remove("tte-node--selected");
         setState(fitToView(svg, g, onTreeNodes.map(n => n.point)));
+        renderSearch();
       });
 
       svg.addEventListener("click", e => {
         if ( wasDragged() ) return;
         const id = e.target?.dataset?.nodeId;
-        for ( const el of nodeG.querySelectorAll(".tte-node--selected") ) el.classList.remove("tte-node--selected");
         if ( !id ) {
+          for ( const el of nodeG.querySelectorAll(".tte-node--selected") ) el.classList.remove("tte-node--selected");
           selectedNode = null;
           expandedIds.clear();
+          nodeTalentIds = null;
           refreshPopouts();
+          renderSearch();
           return;
         }
-        if ( selectedNode?.id !== id ) expandedIds.clear();
-        e.target.classList.add("tte-node--selected");
-        selectedNode = nodeById.get(id);
-        refreshPopouts();
+        selectNode(id);
       });
+
+      renderSearch();
+    }
+  });
+})();
+
+  </script>
+  <script>
+(function() {
+  const {escapeHtml, renderActions} = window.CrucibleTreeView;
+
+  function uniqueSorted(values) {
+    return [...new Set(values)].sort();
+  }
+
+  function matches(spell, {query, rune, gesture, inflection}) {
+    if ( query ) {
+      const componentText = [...spell.runes, ...spell.gestures, ...spell.inflections]
+        .flatMap(c => [c.label, ...c.grantedBy.map(t => t.name)]);
+      const actionText = spell.actions.flatMap(a => [a.name, a.description]);
+      const haystack = [spell.name, spell.description, ...componentText, ...actionText].join(" ").toLowerCase();
+      if ( !haystack.includes(query) ) return false;
+    }
+    if ( rune && !spell.runes.some(c => c.id === rune) ) return false;
+    if ( gesture && !spell.gestures.some(c => c.id === gesture) ) return false;
+    if ( inflection && !spell.inflections.some(c => c.id === inflection) ) return false;
+    return true;
+  }
+
+  function renderEquationTerm(label, className, components) {
+    const chips = components.length
+      ? components.map(c => `<span class="spell-eq-chip ${className}">${escapeHtml(c.label)}</span>`)
+        .join(`<span class="spell-eq-chip-op">and</span>`)
+      : `<span class="spell-eq-term--empty">no ${escapeHtml(label.toLowerCase())}</span>`;
+    return `
+      <div class="spell-eq-term">
+        <span class="spell-eq-term-label">${escapeHtml(label)}</span>
+        <div class="spell-eq-chips">${chips}</div>
+      </div>
+    `;
+  }
+
+  function renderEquation(spell) {
+    return `
+      <div class="spell-equation">
+        <div class="spell-equation-terms">
+          ${renderEquationTerm("Rune", "spell-eq-chip--rune", spell.runes)}
+          <span class="spell-eq-op">+</span>
+          ${renderEquationTerm("Gesture", "spell-eq-chip--gesture", spell.gestures)}
+          <span class="spell-eq-op">+</span>
+          ${renderEquationTerm("Inflection", "spell-eq-chip--inflection", spell.inflections)}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderSpellCard(spell) {
+    return `
+      <div class="talent-card spell-card">
+        ${renderEquation(spell)}
+        <h3>${escapeHtml(spell.name)} <small>[${escapeHtml(spell.id)}]</small></h3>
+        <p>${escapeHtml(spell.description)}</p>
+        ${renderActions(spell.actions)}
+      </div>
+    `;
+  }
+
+  (window.CrucibleTools = window.CrucibleTools || []).push({
+    id: "spell-search",
+    label: "Iconic spell search",
+
+    async mount(container) {
+      const spells = window.SPELLS;
+      if ( !spells ) {
+        container.innerHTML = `<p>Could not load spell data. Run <code>npm run talents:build</code> first to generate <code>tools/web/spells-data.js</code>.</p>`;
+        return;
+      }
+
+      const runes = uniqueSorted(spells.flatMap(s => s.runes.map(c => c.id)))
+        .map(id => spells.flatMap(s => s.runes).find(c => c.id === id));
+      const gestures = uniqueSorted(spells.flatMap(s => s.gestures.map(c => c.id)))
+        .map(id => spells.flatMap(s => s.gestures).find(c => c.id === id));
+      const inflections = uniqueSorted(spells.flatMap(s => s.inflections.map(c => c.id)))
+        .map(id => spells.flatMap(s => s.inflections).find(c => c.id === id));
+
+      const optionList = components => components
+        .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.label)}</option>`).join("");
+
+      container.innerHTML = `
+        <h2 class="panel-title">Iconic Spell Search</h2>
+        <p class="panel-description">Iconic Spells are fixed spell compositions learned through mastery of their components. Each requires a specific combination of Runes, Gestures, and Inflections, all of which must be known before the spell can be learned.</p>
+        <div class="filters">
+          <input type="text" id="ss-query" placeholder="Search name, description, components...">
+          <select id="ss-rune"><option value="">Any rune</option>${optionList(runes)}</select>
+          <select id="ss-gesture"><option value="">Any gesture</option>${optionList(gestures)}</select>
+          <select id="ss-inflection"><option value="">Any inflection</option>${optionList(inflections)}</select>
+        </div>
+        <div class="result-count" id="ss-count"></div>
+        <div id="ss-results"></div>
+      `;
+
+      const query = container.querySelector("#ss-query");
+      const rune = container.querySelector("#ss-rune");
+      const gesture = container.querySelector("#ss-gesture");
+      const inflection = container.querySelector("#ss-inflection");
+      const results = container.querySelector("#ss-results");
+      const count = container.querySelector("#ss-count");
+
+      function render() {
+        const filters = {
+          query: query.value.trim().toLowerCase(),
+          rune: rune.value,
+          gesture: gesture.value,
+          inflection: inflection.value
+        };
+        const filtered = spells.filter(s => matches(s, filters));
+        count.textContent = `${filtered.length} of ${spells.length} iconic spells`;
+        results.innerHTML = filtered.map(renderSpellCard).join("") || "<p>No spells matched.</p>";
+      }
+
+      for ( const el of [query, rune, gesture, inflection] ) el.addEventListener("input", render);
+      render();
     }
   });
 })();
