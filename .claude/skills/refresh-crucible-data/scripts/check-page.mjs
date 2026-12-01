@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Open the built page in headless Chrome or Edge. Check that each talent tree is drawn from the page's
- * data and that both searches show every entry, then save a screenshot of the talent tree.
+ * data, that both searches show every entry, and that switching tools doesn't lose a build or search.
+ * Then save a screenshot of the talent tree.
  *
  *   node check-page.mjs [--page <index.html>] [--screenshot <file.png>]
  *
@@ -104,12 +105,46 @@ function checkPage() {
     results.push(`${label}: ${text}`);
   }
 
+  /** A build and a search should both still be there after opening another tool. */
+  function checkSwitchingTools() {
+    const getState = () => [
+      document.getElementById("cb-prebuilt-count").textContent,
+      document.getElementById("cb-prebuilt-example-summary").textContent,
+      document.querySelectorAll("#cb-prebuilt-svg .tte-node--owned").length
+    ].join("|");
+    const select = document.getElementById("cb-prebuilt-example-select");
+    select.value = select.querySelector("optgroup option").value;
+    select.dispatchEvent(new Event("change"));
+    const build = getState();
+
+    openTool("Talent search");
+    if ( document.getElementById("cb-prebuilt-svg")?.getClientRects().length ) {
+      failures.push("Switching tools: the Character builder is still showing in Talent search");
+    }
+    const query = document.getElementById("ts-query");
+    query.value = "strike";
+    query.dispatchEvent(new Event("input"));
+    const count = document.getElementById("ts-count").textContent;
+
+    openTool("Character builder");
+    if ( !document.getElementById("cb-prebuilt-count") || (getState() !== build) ) {
+      failures.push("Switching tools: the selected build was lost");
+    }
+    openTool("Talent search");
+    if ( document.getElementById("ts-count").textContent !== count ) failures.push("Switching tools: the search was lost");
+    const search = document.getElementById("ts-query");
+    search.value = "";
+    search.dispatchEvent(new Event("input"));
+    if ( !failures.some(f => f.startsWith("Switching tools")) ) results.push("Switching tools: the build and search were kept");
+  }
+
   try {
     openTool("Character builder");
     for ( const tab of ["own", "prebuilt"] ) {
       document.querySelector(`.cb-tab-nav-item[data-tab="${tab}"]`).click();
       checkTree(`Character builder tree (${tab})`, document.getElementById(`cb-${tab}-svg`));
     }
+    checkSwitchingTools();
     openTool("Iconic spell search");
     checkCount("Iconic spell search", "ss-count", window.SPELLS.length);
 

@@ -1,0 +1,18 @@
+{
+  "name": "crucible-build-ideas",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data": "node tools/build-talent-data.mjs",
+    "check": "node tools/validate-builds.mjs --verbose",
+    "build": "node tools/build-page.mjs",
+    "check-page": "node .claude/skills/refresh-crucible-data/scripts/check-page.mjs",
+    "refresh": "node .claude/skills/refresh-crucible-data/scripts/refresh.mjs",
+    "search": "node tools/talent-search.mjs",
+    "test": "node --test tools/test/"
+  },
+  "devDependencies": {
+    "commander": "^14.0.3",
+    "js-yaml": "^4.3.2"
+  }
+}

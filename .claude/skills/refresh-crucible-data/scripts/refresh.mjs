@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Refresh the talent list, talent tree graph, and iconic spell list in crucible-build-ideas from a local
+ * Refresh the talent list, talent tree graph, iconic spell list, and game rules in crucible-build-ideas from a local
  * crucible checkout.
  *
  *   node refresh.mjs [--check] [--force] [--crucible <dir>] [--site <dir>]
  *
  * --check   Report what would change, then put every file back.
- * --force   Replace the site's index.html even if it doesn't match the last page built from tools/.
+ * --force   Replace the site's index.html even if it has been edited by hand.
  *
  * Exit codes: 0 = success, 1 = error and nothing was changed, 2 = success, but some builds are no
  * longer legal or there are warnings to review.
@@ -15,7 +15,6 @@ import fs from "node:fs";
 import path from "node:path";
 import {createHash} from "node:crypto";
 import {spawnSync} from "node:child_process";
-import {createRequire} from "node:module";
 import {fileURLToPath, pathToFileURL} from "node:url";
 
 /* -------------------------------------------- */
@@ -28,7 +27,7 @@ const SITE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const options = {
   check: false,
   force: false,
-  crucible: path.resolve(SITE_DIR, "..", "crucible"),
+  crucible: path.resolve(process.env.CRUCIBLE_DIR || path.join(SITE_DIR, "..", "crucible")),
   site: SITE_DIR
 };
 const args = process.argv.slice(2);
@@ -44,13 +43,14 @@ while ( args.length ) {
 }
 
 const inCrucible = (...parts) => path.join(options.crucible, ...parts);
+const inSite = (...parts) => path.join(options.site, ...parts);
 const DATA_FILES = {
-  TALENTS: inCrucible("tools", "web", "talents-data.js"),
-  TREE_NODES: inCrucible("tools", "web", "tree-data.js"),
-  SPELLS: inCrucible("tools", "web", "spells-data.js")
+  TALENTS: inSite("tools", "web", "talents-data.js"),
+  TREE_NODES: inSite("tools", "web", "tree-data.js"),
+  SPELLS: inSite("tools", "web", "spells-data.js"),
+  CRUCIBLE_RULES: inSite("tools", "web", "rules-data.js")
 };
-const STANDALONE = inCrucible("tools", "standalone-index.html");
-const SITE_PAGE = path.join(options.site, "index.html");
+const SITE_PAGE = inSite("index.html");
 
 const read = file => fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 const errors = [];
@@ -61,8 +61,8 @@ const warnings = [];
 /* -------------------------------------------- */
 
 function run(script, ...scriptArgs) {
-  const result = spawnSync(process.execPath, [inCrucible(script), ...scriptArgs],
-    {cwd: options.crucible, encoding: "utf8"});
+  const result = spawnSync(process.execPath, [inSite(script), ...scriptArgs],
+    {cwd: options.site, encoding: "utf8", env: {...process.env, CRUCIBLE_DIR: options.crucible}});
   return {ok: result.status === 0, status: result.status, output: `${result.stdout ?? ""}${result.stderr ?? ""}`.trim()};
 }
 
@@ -71,13 +71,14 @@ function git(...gitArgs) {
   return result.status === 0 ? result.stdout.trim() : null;
 }
 
-/** Read one of the window.NAME = [...] data sets from a data file or from a built page. */
+/** Read one of the generated data sets, such as window.TALENTS, from a data file or a built page. */
 function parseData(text, name) {
   const marker = `window.${name} = `;
   const start = text.indexOf(marker);
-  const end = text.indexOf("\n];", start);
-  if ( (start < 0) || (end < 0) ) return null;
-  return JSON.parse(text.slice(start + marker.length, end + 2));
+  if ( start < 0 ) return null;
+  const json = text.slice(start + marker.length);
+  const end = json.search(/\n[\]}];/); // Only the outermost bracket isn't indented
+  return end < 0 ? null : JSON.parse(json.slice(0, end + 2));
 }
 
 function printList(label, items, limit = 40) {
@@ -183,25 +184,55 @@ function auditData({TALENTS, TREE_NODES, SPELLS}, loadYaml) {
 }
 
 /**
- * Fingerprint of the game code that positions and connects the tree's nodes, which tools/lib/load-tree.mjs
- * copies. If the game's code changes, update load-tree.mjs to match before replacing this value.
+ * Fingerprints of the game code that tools/ copies. If the game's code changes, update the copy to match
+ * before replacing its fingerprint.
  */
-const LAYOUT_FINGERPRINT = "07158830e5e92a34";
+const COPIED_CODE = {
+  layout: {
+    fingerprint: "07158830e5e92a34",
+    methods: [
+      ["module/const/talent-node.mjs", "  #getPosition(angle, distance) {"],
+      ["module/const/talent-node.mjs", "  connect(node) {"],
+      ["module/const/talent-node.mjs", "  static defineTree() {"]
+    ]
+  },
+  requirements: {
+    fingerprint: "88d97077729b7ef7",
+    methods: [
+      ["module/const/talent-node.mjs", "  #getRequirements() {"],
+      ["module/const/talent-node.mjs", "  static getSignatureAllowance(level) {"],
+      ["module/models/item-talent.mjs", "  #preparePrerequisites() {"]
+    ]
+  }
+};
 
-function getLayoutFingerprint() {
-  const code = read(inCrucible("module", "const", "talent-node.mjs"));
-  const getMethod = start => {
+/** Get the current fingerprint for some of the game's code, ignoring spacing, or null if it can't be found. */
+function getFingerprint({methods}) {
+  const text = methods.map(([file, start]) => {
+    const code = read(inCrucible(...file.split("/")));
     const from = code.indexOf(start);
     const to = code.indexOf("\n  }\n", from);
-    return (from < 0) || (to < 0) ? "" : code.slice(from, to);
-  };
-  const methods = ["  #getPosition(angle, distance) {", "  connect(node) {", "  static defineTree() {"].map(getMethod);
-  if ( methods.some(m => !m) ) return null;
-  return createHash("sha256").update(methods.join("\n").replace(/\s+/g, " ")).digest("hex").slice(0, 16);
+    return (from < 0) || (to < 0) ? null : code.slice(from, to);
+  });
+  if ( text.includes(null) ) return null;
+  return createHash("sha256").update(text.join("\n").replace(/\s+/g, " ")).digest("hex").slice(0, 16);
 }
 
-/** Compare the tree graph with the game's nodes, connections, shapes, and colors, without using the loaders. */
-async function auditTreeGraph(treeNodes) {
+function checkCopiedCode() {
+  const layout = getFingerprint(COPIED_CODE.layout);
+  if ( layout !== COPIED_CODE.layout.fingerprint ) {
+    errors.push("talent tree: the game's layout code has changed, so nodes may be in the wrong place "
+      + `(fingerprint is now ${layout ?? "unreadable"})`);
+  }
+  const requirements = getFingerprint(COPIED_CODE.requirements);
+  if ( requirements !== COPIED_CODE.requirements.fingerprint ) {
+    warnings.push("rules: the game's code for talent requirements has changed, so build checks may be wrong "
+      + `(fingerprint is now ${requirements ?? "unreadable"})`);
+  }
+}
+
+/** Compare the tree graph with the game's nodes, connections, shapes, and colors, without using the tree loader. */
+async function auditTreeGraph(treeNodes, {abilityColors, nodeStyles, nodeTiers}) {
   const config = (await import(pathToFileURL(inCrucible("module", "const", "tree.mjs")).href)).default;
   const gameNodes = new Map(config.flatMap(ring => ring.nodes.map(n => [n.id, {...n, tier: ring.tier, links: new Set()}])));
   for ( const node of gameNodes.values() ) {
@@ -211,15 +242,8 @@ async function auditTreeGraph(treeNodes) {
     }
   }
 
-  const typeBlock = read(inCrucible("module", "const", "talents.mjs")).match(/NODE_TYPES = defineEnum\(\{([\s\S]*?)\n\}\);/)?.[1] ?? "";
-  const styles = new Map([...typeBlock.matchAll(/^ {2}(\w+): \{.*?style: "(\w+)"/gm)].map(m => [m[1], m[2]]));
-  const abilityCode = read(inCrucible("module", "const", "attributes.mjs"));
-  const colors = new Map([...abilityCode.matchAll(/^ {2}(\w+): \{\n(?: {4}.*\n)*? {4}color: Color\.from\("(#\w{6})"\)/gm)]
-    .map(m => [m[1], m[2].toLowerCase()]));
-  if ( !styles.size ) errors.push("talent tree: couldn't read the node shapes from module/const/talents.mjs");
-
   const drawn = new Map(treeNodes.filter(n => n.onTree).map(n => [n.id, n]));
-  const drawCode = read(inCrucible("tools", "web", "tree-view.js"));
+  const drawCode = read(inSite("tools", "web", "tree-view.js"));
   const sizes = drawCode.match(/STYLE_SIZE = \{(.*?)\}/)?.[1] ?? "";
   const positions = new Map();
   for ( const id of drawn.keys() ) if ( !gameNodes.has(id) ) errors.push(`talent tree: ${id} isn't in the game's tree`);
@@ -234,62 +258,15 @@ async function auditTreeGraph(treeNodes) {
     if ( node.type !== game.type ) wrong.push("type");
     if ( node.abilities.join() !== (game.abilities ?? []).join() ) wrong.push("stats");
     if ( [...node.connected].sort().join() !== [...game.links].sort().join() ) wrong.push("connections");
-    if ( node.style !== (game.style || styles.get(game.type)) ) wrong.push("shape");
+    if ( node.style !== (game.style || nodeStyles[game.type]) ) wrong.push("shape");
     if ( !Number.isFinite(node.point?.x) || !Number.isFinite(node.point?.y) ) wrong.push("position");
-    if ( (node.abilities.length === 1) && (node.color.toLowerCase() !== colors.get(node.abilities[0])) ) wrong.push("color");
+    if ( (node.abilities.length === 1) && (node.color.toLowerCase() !== abilityColors[node.abilities[0]]) ) wrong.push("color");
+    if ( !(game.tier in nodeTiers) ) errors.push(`rules: there are no requirements for tier ${game.tier}, used by ${id}`);
     if ( wrong.length ) errors.push(`talent tree: ${id} has the wrong ${wrong.join(", ")}`);
     if ( !new RegExp(`\\b${node.style}:`).test(sizes) ) errors.push(`talent tree: tree-view.js can't draw the ${node.style} shape used by ${id}`);
     const key = `${Math.round(node.point?.x)},${Math.round(node.point?.y)}`;
     if ( positions.has(key) ) warnings.push(`talent tree: ${id} and ${positions.get(key)} are in the same place`);
     positions.set(key, id);
-  }
-
-  // The page has its own copy of the stat colors, for the legend and labels
-  const pageColors = drawCode.match(/ABILITY_COLORS = \{([\s\S]*?)\}/)?.[1] ?? "";
-  for ( const ability of new Set([...gameNodes.values()].flatMap(n => n.abilities ?? [])) ) {
-    const pageColor = pageColors.match(new RegExp(`\\b${ability}: "(#\\w{6})"`))?.[1]?.toLowerCase();
-    if ( !colors.has(ability) ) errors.push(`talent tree: couldn't read the game's color for ${ability}`);
-    else if ( pageColor !== colors.get(ability) ) errors.push(`talent tree: the ${ability} color in tree-view.js doesn't match the game`);
-  }
-
-  const fingerprint = getLayoutFingerprint();
-  if ( fingerprint !== LAYOUT_FINGERPRINT ) {
-    errors.push("talent tree: the game's layout code has changed, so nodes may be in the wrong place "
-      + `(fingerprint is now ${fingerprint ?? "unreadable"})`);
-  }
-}
-
-/** The build checker and the page keep their own copies of these rules, so a change in the game needs a matching edit. */
-function checkGameRules() {
-  const parseTiers = (text, name) => {
-    const block = text.match(new RegExp(`const ${name} = (?:Object\\.freeze\\()?\\{([\\s\\S]*?)\\n? *\\}\\)?;`))?.[1] ?? "";
-    return new Map([...block.matchAll(/(\d+): \{level: (\d+), ability: (\d+)\}/g)].map(m => [m[1], `${m[2]}/${m[3]}`]));
-  };
-  const rules = read(inCrucible("module", "const", "talents.mjs"));
-  const gameTiers = parseTiers(rules, "NODE_TIERS");
-  const copies = [["tools/validate-builds.mjs", "TIERS"], ["tools/web/character-builder.js", "NODE_TIERS"]];
-  for ( const [file, name] of copies ) {
-    const tiers = parseTiers(read(inCrucible(file)), name);
-    if ( !gameTiers.size || !tiers.size ) warnings.push(`rules: couldn't compare the tier requirements in ${file}`);
-    else for ( const [tier, value] of tiers ) {
-      if ( gameTiers.get(tier) !== value ) {
-        warnings.push(`rules: tier ${tier} (level/stat) is ${gameTiers.get(tier)} in the game, but ${value} in ${file}`);
-      }
-    }
-  }
-  const usedTiers = new Set([...read(inCrucible("module", "const", "tree.mjs")).matchAll(/\{nodes: \w+, tier: (\d+)/g)].map(m => m[1]));
-  const checkerTiers = parseTiers(read(inCrucible("tools", "validate-builds.mjs")), "TIERS");
-  for ( const tier of usedTiers ) if ( !checkerTiers.has(tier) ) warnings.push(`rules: the tree now uses tier ${tier}, which the build checker doesn't support`);
-
-  if ( !/SIGNATURE_MAX = 6;/.test(rules) || !/SIGNATURE_LEVEL_INTERVAL = 3;/.test(rules) ) {
-    warnings.push("rules: the signature limit may have changed (the tools allow one every 3 levels, up to 6)");
-  }
-  const hero = read(inCrucible("module", "models", "actor-hero.mjs"));
-  if ( !/talent: \{total: 3 \+ \(effectiveLevel\s*\*\s*3\)/.test(hero) ) {
-    warnings.push("rules: talent points may have changed (the tools use 3 per level)");
-  }
-  if ( !/ability: \{pool: 9, total: effectiveLevel/.test(hero) ) {
-    warnings.push("rules: ability points may have changed (the tools use 9, plus 1 per level after the first)");
   }
 }
 
@@ -316,6 +293,8 @@ function reportChanges(before, after) {
     if ( (old.length === now.length) && !changed.length && now.every(e => oldById.has(e.id)) ) console.log("  No changes");
   };
   const differs = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+  const oldRules = before.CRUCIBLE_RULES;
+  const newRules = after.CRUCIBLE_RULES;
   const ids = components => components.map(c => c.id).join("+") || "none";
 
   compare("Talents", "TALENTS", (a, b) => [
@@ -337,6 +316,17 @@ function reportChanges(before, after) {
     ["runes", "gestures", "inflections"].some(k => (ids(a[k]) === ids(b[k])) && differs(a[k], b[k])) && "labels or granting talents",
     differs([a.description, a.actions], [b.description, b.actions]) && "text"
   ].filter(Boolean));
+
+  console.log("Game rules");
+  if ( !oldRules ) console.log("  Couldn't read the site's current rules to compare");
+  else {
+    const changed = Object.keys(newRules).filter(key => differs(oldRules[key], newRules[key]));
+    for ( const key of changed ) {
+      console.log(`  ${key} changed from ${JSON.stringify(oldRules[key])}`);
+      console.log(`  ${" ".repeat(key.length)} to ${JSON.stringify(newRules[key])}`);
+    }
+    if ( !changed.length ) console.log("  No changes");
+  }
 }
 
 /* -------------------------------------------- */
@@ -345,18 +335,19 @@ function reportChanges(before, after) {
 
 async function main() {
   const required = [inCrucible("system.json"), inCrucible("_source", "talent"), inCrucible("_source", "spell"),
-    inCrucible("module", "const", "tree.mjs"), inCrucible("tools", "build-talent-data.mjs"),
-    inCrucible("tools", "validate-builds.mjs"), inCrucible("tools", "web", "build-standalone.mjs"),
-    inCrucible("tools", "web", "character-builder.js"), ...Object.values(DATA_FILES), STANDALONE, SITE_PAGE];
+    inCrucible("module", "const", "tree.mjs"), inSite("tools", "build-talent-data.mjs"),
+    inSite("tools", "validate-builds.mjs"), inSite("tools", "build-page.mjs"), inSite("tools", "lib", "page.mjs"),
+    inSite("tools", "web", "builds-data.js"), ...Object.values(DATA_FILES), SITE_PAGE];
   const missing = required.filter(file => !fs.existsSync(file));
   if ( missing.length ) throw new Error(`These files are missing:\n  ${missing.join("\n  ")}`);
 
   let loadYaml;
   try {
-    loadYaml = createRequire(inCrucible("package.json"))("js-yaml").load;
+    ({load: loadYaml} = await import("js-yaml"));
   } catch {
-    throw new Error(`js-yaml isn't installed. Run npm install in ${options.crucible}.`);
+    throw new Error("js-yaml isn't installed. Run npm install in the crucible-build-ideas folder.");
   }
+  const {isUneditedPage} = await import(pathToFileURL(inSite("tools", "lib", "page.mjs")).href);
 
   console.log(`Crucible ${JSON.parse(read(inCrucible("system.json"))).version}, commit ${git("log", "-1", "--format=%h (%cs) %s") ?? "unknown"}`);
   const behind = git("rev-list", "--count", "HEAD..@{upstream}");
@@ -368,17 +359,15 @@ async function main() {
 
   // The page is built from tools/, so anything in index.html which didn't come from there would be lost
   const pageText = read(SITE_PAGE);
-  const pageDiffers = pageText !== read(STANDALONE);
-  if ( pageDiffers && !options.force ) {
-    const message = "The site's index.html doesn't match the last page built from tools/. "
-      + "It may have changes that a refresh would overwrite.";
-    if ( !options.check ) throw new Error(`${message} Compare it with ${STANDALONE} before using --force.`);
+  if ( !isUneditedPage(pageText) && !options.force ) {
+    const message = "The site's index.html has been edited since it was built. A refresh would overwrite those changes.";
+    if ( !options.check ) throw new Error(`${message} Check them before using --force.`);
     warnings.push(`${message} A refresh will stop here until this is resolved.`);
   }
   const before = {};
   for ( const name of Object.keys(DATA_FILES) ) before[name] = parseData(pageText, name);
 
-  const backups = new Map([...Object.values(DATA_FILES), STANDALONE, SITE_PAGE].map(f => [f, fs.readFileSync(f)]));
+  const backups = new Map([...Object.values(DATA_FILES), SITE_PAGE].map(f => [f, fs.readFileSync(f)]));
   let keep = false;
   try {
     const generated = run("tools/build-talent-data.mjs");
@@ -390,8 +379,8 @@ async function main() {
     }
 
     auditData(after, loadYaml);
-    await auditTreeGraph(after.TREE_NODES);
-    checkGameRules();
+    await auditTreeGraph(after.TREE_NODES, after.CRUCIBLE_RULES);
+    checkCopiedCode();
     if ( errors.length ) {
       printList("Data errors", errors);
       printList("Warnings", warnings);
@@ -408,15 +397,14 @@ async function main() {
     }
 
     if ( !options.check ) {
-      const built = run("tools/web/build-standalone.mjs");
+      const built = run("tools/build-page.mjs", "--force");
       if ( !built.ok ) throw new Error(`Couldn't build the page:\n${built.output}`);
-      const newPage = read(STANDALONE);
+      const newPage = read(SITE_PAGE);
       for ( const name of Object.keys(DATA_FILES) ) {
         if ( JSON.stringify(parseData(newPage, name)) !== JSON.stringify(after[name]) ) {
           throw new Error(`The built page doesn't contain the new ${name} data`);
         }
       }
-      fs.copyFileSync(STANDALONE, SITE_PAGE);
       keep = true;
     }
   } finally {
