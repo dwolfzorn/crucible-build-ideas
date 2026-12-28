@@ -70,11 +70,11 @@ window.TALENTS = [
     "name": "Adrenaline",
     "description": "Pain sharpens your concentration. Once per round, when you sustain Health damage from an attack, you gain +1 Focus.",
     "nodeIds": [
-      "tou4a"
+      "tou4d"
     ],
     "placements": [
       {
-        "id": "tou4a",
+        "id": "tou4d",
         "tier": 4,
         "type": "utility",
         "abilities": [
@@ -572,6 +572,31 @@ window.TALENTS = [
       }
     ],
     "file": "Bard_bard000000000000.yml"
+  },
+  {
+    "id": "barker0000000000",
+    "name": "Barker",
+    "description": "You can draw a crowd to any stall, and a merchant who sees the gathering is glad to keep you talking. When you make a Performance check to barter with a merchant, you gain 1 Boon. A failed check lowers the merchant's disposition only if it is a critical failure, and the check always reveals how the merchant regards performance.",
+    "nodeIds": [
+      "pre4c"
+    ],
+    "placements": [
+      {
+        "id": "pre4c",
+        "tier": 4,
+        "type": "skill",
+        "abilities": [
+          "presence"
+        ],
+        "onTree": true
+      }
+    ],
+    "training": "performance",
+    "rune": null,
+    "gesture": null,
+    "inflection": null,
+    "actions": [],
+    "file": "Barker_barker0000000000.yml"
   },
   {
     "id": "bastion000000000",
@@ -1906,13 +1931,13 @@ window.TALENTS = [
     "name": "Defiant Will",
     "description": "As your body weakens, your mind hardens. You gain bonus Willpower defense equal to your Toughness score scaled by the proportion of Health you have lost.",
     "nodeIds": [
-      "tou4b"
+      "tou4c"
     ],
     "placements": [
       {
-        "id": "tou4b",
+        "id": "tou4c",
         "tier": 4,
-        "type": "defense",
+        "type": "spell",
         "abilities": [
           "toughness"
         ],
@@ -2685,13 +2710,13 @@ window.TALENTS = [
     "name": "Field Concoction",
     "description": "Others need a laboratory. You need a fire, a flat rock, and whatever the roadside provided. You may perform alchemical crafting without a facility, though attempts made without one are Difficult. You may include one ingredient in a recipe which is a single quality tier lower than that recipe calls for without penalty. Playtest Notes The crafting system is in early development. This talent describes how Alchemy will behave once facilities and ingredient quality are enforced.",
     "nodeIds": [
-      "tou4d"
+      "tou4b"
     ],
     "placements": [
       {
-        "id": "tou4d",
+        "id": "tou4b",
         "tier": 4,
-        "type": "utility",
+        "type": "skill",
         "abilities": [
           "toughness"
         ],
@@ -3668,6 +3693,31 @@ window.TALENTS = [
     "file": "Hamstring_hamstring0000000.yml"
   },
   {
+    "id": "hardBargainer000",
+    "name": "Hard Bargainer",
+    "description": "You make it plain that losing your business would cost a merchant more than any discount you ask for. When you make a Intimidation check to barter with a merchant, you gain 1 Boon. A failed check lowers the merchant's disposition only if it is a critical failure, and the check always reveals how the merchant regards intimidation.",
+    "nodeIds": [
+      "tou4b"
+    ],
+    "placements": [
+      {
+        "id": "tou4b",
+        "tier": 4,
+        "type": "skill",
+        "abilities": [
+          "toughness"
+        ],
+        "onTree": true
+      }
+    ],
+    "training": "intimidation",
+    "rune": null,
+    "gesture": null,
+    "inflection": null,
+    "actions": [],
+    "file": "Hard_Bargainer_hardBargainer000.yml"
+  },
+  {
     "id": "harrier000000000",
     "name": "Harrier",
     "description": "You hound enemies who would rather fight you from afar. You may make a Reactive Strike against an enemy engaged with you whenever they make an attack that is not tagged as Melee.",
@@ -3900,6 +3950,31 @@ window.TALENTS = [
     "file": "Hold_Fast_holdfast00000000.yml"
   },
   {
+    "id": "huckster00000000",
+    "name": "Huckster",
+    "description": "Every tonic you sell cures what ails, and every blade once belonged to a hero. Merchants rarely believe all of it, but they believe enough. When you make a Deception check to barter with a merchant, you gain 1 Boon. A failed check lowers the merchant's disposition only if it is a critical failure, and the check always reveals how the merchant regards deception.",
+    "nodeIds": [
+      "int4c"
+    ],
+    "placements": [
+      {
+        "id": "int4c",
+        "tier": 4,
+        "type": "skill",
+        "abilities": [
+          "intellect"
+        ],
+        "onTree": true
+      }
+    ],
+    "training": "deception",
+    "rune": null,
+    "gesture": null,
+    "inflection": null,
+    "actions": [],
+    "file": "Huckster_huckster00000000.yml"
+  },
+  {
     "id": "hulkingphysique0",
     "name": "Hulking Physique",
     "description": "Your hulking frame swells with raw mass. Your Size increases by 1, but your bulk slows you: your Stride and Dodge defense each decrease by 2.",
@@ -3929,11 +4004,11 @@ window.TALENTS = [
     "name": "Impenetrable Guard",
     "description": "Your defenses frustrate attackers who struggle to find a gap in your guard. When an enemy's Strike against you results in a Block or Glancing Blow, that enemy suffers +1 Bane on their next Strike against you.",
     "nodeIds": [
-      "tou4b"
+      "tou4a"
     ],
     "placements": [
       {
-        "id": "tou4b",
+        "id": "tou4a",
         "tier": 4,
         "type": "defense",
         "abilities": [
@@ -5025,7 +5100,7 @@ window.TALENTS = [
   {
     "id": "martialartist000",
     "name": "Martial Artist",
-    "description": "You have honed your body into a dangerous weapon. Your bare fists are treated as weapons of Fine quality, increasing their damage by +1.",
+    "description": "You have honed your body into a dangerous weapon. Your bare fists are treated as weapons of Fine quality possessing a tier 1 Potency suffix, adding +1 Enchantment Bonus as well as a +1 to base damage.",
     "nodeIds": [
       "strwis4"
     ],
@@ -5248,13 +5323,13 @@ window.TALENTS = [
     "name": "Never Yield",
     "description": "Your determination refuses to let your body's limits slow you down. While Weakened, your maximum Action point penalty is reduced from -2 to -1.",
     "nodeIds": [
-      "tou4c"
+      "tou4d"
     ],
     "placements": [
       {
-        "id": "tou4c",
+        "id": "tou4d",
         "tier": 4,
-        "type": "attack",
+        "type": "utility",
         "abilities": [
           "toughness"
         ],
@@ -6321,13 +6396,13 @@ window.TALENTS = [
     "name": "Repercussive Block",
     "description": "You can channel explosive force into a counter-bash which can disarm your opponent when blocking with your shield.",
     "nodeIds": [
-      "tou4c"
+      "tou4a"
     ],
     "placements": [
       {
-        "id": "tou4c",
+        "id": "tou4a",
         "tier": 4,
-        "type": "attack",
+        "type": "defense",
         "abilities": [
           "toughness"
         ],
@@ -7324,13 +7399,13 @@ window.TALENTS = [
     "name": "Slow Simmer",
     "description": "You keep the fire and the pot, and you have the ingenuity to cook meals in circumstances that are far from ideal. A meal you prepare lasts 16 hours rather than 8. Those who eat it recover an additional amount of Wounds and Madness equal to half your Wisdom when the Rest concludes. You may prepare a meal wherever the party is able to Rest at all, without fire or shelter. Playtest Notes Meals are not yet implemented. This talent describes how the Cooking trade will behave once meal preparation is a Rest activity.",
     "nodeIds": [
-      "tou4d"
+      "tou4b"
     ],
     "placements": [
       {
-        "id": "tou4d",
+        "id": "tou4b",
         "tier": 4,
-        "type": "utility",
+        "type": "skill",
         "abilities": [
           "toughness"
         ],
@@ -7604,6 +7679,31 @@ window.TALENTS = [
     "inflection": null,
     "actions": [],
     "file": "Spiritbreaker_spiritbreaker000.yml"
+  },
+  {
+    "id": "squareDealer0000",
+    "name": "Square Dealer",
+    "description": "Merchants know you as someone who deals fairly, and they bargain with you in kind. When you make a Diplomacy check to barter with a merchant, you gain 1 Boon. A failed check lowers the merchant's disposition only if it is a critical failure, and the check always reveals how the merchant regards diplomacy.",
+    "nodeIds": [
+      "wis4b"
+    ],
+    "placements": [
+      {
+        "id": "wis4b",
+        "tier": 4,
+        "type": "skill",
+        "abilities": [
+          "wisdom"
+        ],
+        "onTree": true
+      }
+    ],
+    "training": "diplomacy",
+    "rune": null,
+    "gesture": null,
+    "inflection": null,
+    "actions": [],
+    "file": "Square_Dealer_squareDealer0000.yml"
   },
   {
     "id": "steadfast0000000",
@@ -8005,13 +8105,13 @@ window.TALENTS = [
     "name": "Tenacious Control",
     "description": "Your raw physicality provides an anchor from which you gain the leverage to bend the wills of your enemies. Your usage of the Rune of Control scales with Toughness instead of Wisdom.",
     "nodeIds": [
-      "tou4a"
+      "tou4c"
     ],
     "placements": [
       {
-        "id": "tou4a",
+        "id": "tou4c",
         "tier": 4,
-        "type": "utility",
+        "type": "spell",
         "abilities": [
           "toughness"
         ],

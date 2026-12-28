@@ -251,7 +251,7 @@ window.EXAMPLE_BUILDS = [
     primary: "dexterity",
     anchor: "dervish000000000",
     summary: "A two-weapon fighter who wants to be surrounded. They cut through groups with Crosscut and Whirlwind. When enemies miss, they counterattack, and one reaction Strike each round costs no Focus.",
-    talentIds: ["dervish000000000", "gladiator0000000", "dualWield0000000", "hamstring0000000", "flurry0000000000", "weakpoints000000", "tumblethrough000", "defensiveroll000", "counterevade0000", "artfulparry00000", "skirmisher000000", "crosscut00000000", "harrier000000000", "bloodletter00000", "cadence000000000", "counterriposte00", "sunderingstrike0", "disarmingriposte", "bloodfrenzy00000", "adrenaline000000", "evasiveArmor0000"]
+    talentIds: ["dervish000000000", "gladiator0000000", "dualWield0000000", "hamstring0000000", "flurry0000000000", "weakpoints000000", "tumblethrough000", "defensiveroll000", "counterevade0000", "artfulparry00000", "skirmisher000000", "crosscut00000000", "harrier000000000", "bloodletter00000", "cadence000000000", "counterriposte00", "sunderingstrike0", "disarmingriposte", "bloodfrenzy00000", "truegrit00000000", "evasiveArmor0000"]
   },
   {
     name: "Runestone Rampart",
@@ -279,7 +279,7 @@ window.EXAMPLE_BUILDS = [
     primary: "toughness",
     anchor: "demolitionist000",
     summary: "A hardy demolitions expert with a pistol in one hand and a bomb in the other. Pinning Shot holds a target in place for the blast. Their first bomb each turn costs less, and one reload each round is free, leaving more actions for both.",
-    talentIds: ["demolitionist000", "pistoleer0000000", "rapidReload00000", "penetratingshot0", "weakpoints000000", "evasiveshot00000", "pinningshot00000", "backstab00000000", "counterevade0000", "saboteur00000000", "distancerunner00", "skirmisher000000", "ironResolve00000", "adrenaline000000", "strikefirst00000", "intuitweakness00", "volatileAccelera", "decisiveAction00", "anticipateharm00", "focusedanticipat", "impetus000000000"]
+    talentIds: ["demolitionist000", "pistoleer0000000", "rapidReload00000", "penetratingshot0", "weakpoints000000", "evasiveshot00000", "pinningshot00000", "backstab00000000", "counterevade0000", "saboteur00000000", "distancerunner00", "skirmisher000000", "ironResolve00000", "armoredInstinct0", "strikefirst00000", "intuitweakness00", "volatileAccelera", "decisiveAction00", "anticipateharm00", "focusedanticipat", "impetus000000000"]
   },
   {
     name: "Magebane Oathsworn",

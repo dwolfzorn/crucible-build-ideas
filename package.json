@@ -8,6 +8,8 @@
     "build": "node tools/build-page.mjs",
     "check-page": "node .claude/skills/refresh-crucible-data/scripts/check-page.mjs",
     "refresh": "node .claude/skills/refresh-crucible-data/scripts/refresh.mjs",
+    "review": "node tools/review-builds.mjs",
+    "plan": "node tools/plan-build.mjs",
     "search": "node tools/talent-search.mjs",
     "test": "node --test tools/test/"
   },

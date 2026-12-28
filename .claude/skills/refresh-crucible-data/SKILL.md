@@ -8,8 +8,9 @@ description: >
   search. Also use it when a new Crucible version comes out, after pulling the crucible repo,
   when the site's talents, spells, or tree look out of date or wrong, or when the user asks what
   changed in Crucible's talents, spells, or tree compared with the site (e.g. "update the build
-  site for 0.13", "is the spell list current?"). Not for designing new classes or builds, or for
-  editing talents or spells in the game itself.
+  site for 0.13", "is the spell list current?"). To fix, update, or design
+  classes or builds, use update-crucible-builds, which also runs this refresh. Not for editing
+  talents or spells in the game itself.
 ---
 
 # Refresh Crucible data
@@ -152,8 +153,9 @@ Keep the report short and include:
 - Which files changed, and that the live site won't update until they're committed and pushed
 
 Don't commit or push unless the user asks. Don't redesign builds as part of a refresh, because
-that involves creative choices. If builds no longer pass, list them and offer to fix them. The
-site's README explains how builds should be designed.
+that involves creative choices. If builds no longer pass, list them and offer to run the
+`update-crucible-builds` skill, which repairs them and looks for new ones. If you're already
+following that skill, go back to it now.
 
 ## Fixing problems
 

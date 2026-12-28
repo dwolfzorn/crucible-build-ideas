@@ -2267,7 +2267,7 @@ window.TREE_NODES = [
   {
     "id": "tou4a",
     "tier": 4,
-    "type": "utility",
+    "type": "defense",
     "style": "rect",
     "abilities": [
       "toughness"
@@ -2285,14 +2285,14 @@ window.TREE_NODES = [
       "dextou4"
     ],
     "talentIds": [
-      "adrenaline000000",
-      "tenaciousControl"
+      "impenetrableGuar",
+      "repercussiveBloc"
     ]
   },
   {
     "id": "tou4b",
     "tier": 4,
-    "type": "defense",
+    "type": "skill",
     "style": "rect",
     "abilities": [
       "toughness"
@@ -2310,14 +2310,15 @@ window.TREE_NODES = [
       "tou4c"
     ],
     "talentIds": [
-      "defiantWill00000",
-      "impenetrableGuar"
+      "fieldConcoction0",
+      "hardBargainer000",
+      "slowSimmer000000"
     ]
   },
   {
     "id": "tou4c",
     "tier": 4,
-    "type": "attack",
+    "type": "spell",
     "style": "rect",
     "abilities": [
       "toughness"
@@ -2335,8 +2336,8 @@ window.TREE_NODES = [
       "tou4d"
     ],
     "talentIds": [
-      "neverYield000000",
-      "repercussiveBloc"
+      "defiantWill00000",
+      "tenaciousControl"
     ]
   },
   {
@@ -2360,8 +2361,8 @@ window.TREE_NODES = [
       "toustr4"
     ],
     "talentIds": [
-      "fieldConcoction0",
-      "slowSimmer000000"
+      "adrenaline000000",
+      "neverYield000000"
     ]
   },
   {
@@ -2513,7 +2514,8 @@ window.TREE_NODES = [
     ],
     "talentIds": [
       "fletchersMending",
-      "jewelersMending0"
+      "jewelersMending0",
+      "squareDealer0000"
     ]
   },
   {
@@ -2643,6 +2645,7 @@ window.TREE_NODES = [
       "pre4d"
     ],
     "talentIds": [
+      "barker0000000000",
       "rout000000000000",
       "seamwright000000",
       "unravelGlyph0000"
@@ -2745,6 +2748,7 @@ window.TREE_NODES = [
       "int4d"
     ],
     "talentIds": [
+      "huckster00000000",
       "openVessel000000"
     ]
   },

@@ -107,15 +107,17 @@ An example build should feel like one class, not several signatures combined. Ch
 - [ ] The name and summary match what the build actually does.
 - [ ] The build passes the build checker.
 
-### Refreshing the game data
-After a Crucible update, open this repo in Claude Code and run `/refresh-crucible-data`. It updates the talent list, iconic spell list, talent tree visual, and game rules, then checks the page. It also lists any builds that no longer follow the rules, but doesn't change them.
+### After a Crucible update
+Open this repo in Claude Code and run `/update-crucible-builds`. It refreshes the game data, reviews what changed since the builds were last reviewed, repairs affected builds, and adds new ones if the update supports them. It then checks the page and explains each change. Nothing is published until you commit and push.
+
+To update only the game data, run `/refresh-crucible-data`. It updates the talent list, iconic spell list, talent tree visual, and game rules, then checks the page. It also lists any builds that no longer follow the rules, but doesn't change them.
 
 Before using it for the first time:
 1. Put a copy of the official `crucible` repo in the same parent folder as this one.
 2. Install Node.js, plus Chrome or Edge for the page check.
 3. Run `npm install` in this repo.
 
-### Updating builds
+### Updating builds by hand
 Builds are in `tools/web/builds-data.js`. Don't edit `index.html` directly, because it's generated from the files in `tools/web`.
 
 After changing a build, run these commands from this repo:

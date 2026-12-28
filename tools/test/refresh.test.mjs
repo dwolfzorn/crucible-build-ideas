@@ -144,7 +144,7 @@ scenario("--check reports changes without saving them", {
 scenario("removing a talent updates the site and lists the builds that used it", {
   change: ({talent}) => fs.rmSync(talent("Chokehold")),
   exit: 2, updates: true,
-  output: ["Talents: 315 -> 314", "Some builds are no longer legal", "Bloodfang Reaver", "Refreshed"]
+  output: ["Talents: 319 -> 318", "Some builds are no longer legal", "Bloodfang Reaver", "Refreshed"]
 });
 
 scenario("removing an iconic spell updates the spell list", {
