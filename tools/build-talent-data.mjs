@@ -3,6 +3,7 @@ import path from "path";
 import {loadTalents} from "./lib/load-talents.mjs";
 import {buildTreeGraph} from "./lib/load-tree.mjs";
 import {loadSpells} from "./lib/load-spells.mjs";
+import {loadBackgrounds} from "./lib/load-backgrounds.mjs";
 import {getGameRules} from "./lib/game-rules.mjs";
 import {WEB_DIR} from "./lib/page.mjs";
 
@@ -10,6 +11,7 @@ const rules = await getGameRules();
 const talents = loadTalents();
 const treeNodes = buildTreeGraph();
 const spells = loadSpells(talents);
+const backgrounds = loadBackgrounds();
 
 // Attach the list of Talent ids assigned to each tree node
 const talentsByNode = new Map();
@@ -30,10 +32,12 @@ function writeGlobal(file, varName, value) {
 writeGlobal("talents-data.js", "TALENTS", talents);
 writeGlobal("tree-data.js", "TREE_NODES", treeNodes);
 writeGlobal("spells-data.js", "SPELLS", spells);
+writeGlobal("backgrounds-data.js", "BACKGROUNDS", backgrounds);
 writeGlobal("rules-data.js", "CRUCIBLE_RULES", rules);
 
 console.log(`Wrote ${talents.length} talents to tools/web/talents-data.js`);
 console.log(`Wrote ${treeNodes.length} tree nodes to tools/web/tree-data.js`);
 console.log(`Wrote ${spells.length} iconic spells to tools/web/spells-data.js`);
+console.log(`Wrote ${backgrounds.length} backgrounds to tools/web/backgrounds-data.js`);
 console.log("Wrote the game rules to tools/web/rules-data.js");
 console.log("To check the builds, run npm run check. To build the page, run npm run build.");

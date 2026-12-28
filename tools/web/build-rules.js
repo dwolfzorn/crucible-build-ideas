@@ -2,11 +2,11 @@
  * Work out what a build needs. The page and tools/validate-builds.mjs both use this, so it can't use the DOM.
  * The numbers come from rules-data.js, which is generated from the game.
  *
- * getRequirements and getSignatureLimit copy code from module/const/talent-node.mjs and
- * module/models/item-talent.mjs in the crucible repo.
+ * getRequirements, getSignatureLimit, isConnected, and getLockReasons copy code from module/const/talent-node.mjs
+ * and module/models/item-talent.mjs in the crucible repo.
  */
 (function() {
-  const {nodeTiers, signatures, talentPoints} = window.CRUCIBLE_RULES;
+  const {abilities, abilityPoints, nodeTiers, signatures, talentPoints} = window.CRUCIBLE_RULES;
   const MAX_LEVEL = Math.max(...Object.values(nodeTiers).map(tier => tier.level));
 
   const isSignature = talent => talent.placements.some(p => p.type === "signature");
@@ -64,5 +64,99 @@
     };
   }
 
-  window.CrucibleBuildRules = {isSignature, getTalentPoints, getSignatureLimit, getRequirements, getBuildRequirements};
+  /**
+   * Get the first level at which a hero could have these ability scores, with the best ancestry and starting points.
+   * This is only the scores' own level. It doesn't check that the hero could take each talent along the way.
+   * @param {Record<string, number>} scores
+   * @returns {number}
+   */
+  function getScoreLevel(scores) {
+    const {initial, maxInitial, perLevel, primaryStart, secondaryStart} = abilityPoints;
+    let fewest = Infinity;
+    for ( const primary of abilities ) {
+      for ( const secondary of abilities ) {
+        if ( primary === secondary ) continue;
+        const missing = abilities.map(a => {
+          const start = a === primary ? primaryStart : (a === secondary ? secondaryStart : 1);
+          return Math.max((scores[a] ?? 1) - start, 0);
+        });
+        // Each ability can only take so many of the starting points. The rest have to come from levels.
+        const fromStart = Math.min(initial, missing.reduce((sum, n) => sum + Math.min(n, maxInitial), 0));
+        fewest = Math.min(fewest, missing.reduce((sum, n) => sum + n, 0) - fromStart);
+      }
+    }
+    return 1 + Math.ceil(fewest / perLevel);
+  }
+
+  /**
+   * Is a talent on the first ring, or next to a node the hero already has?
+   * @param {object} talent
+   * @param {Set<string>} nodeIds               The nodes the hero has
+   * @param {Map<string, object>} nodeById
+   */
+  function isConnected(talent, nodeIds, nodeById) {
+    return talent.nodeIds.some(id => {
+      const node = nodeById.get(id);
+      return (node.tier === 0) || node.connected.some(c => nodeIds.has(c));
+    });
+  }
+
+  /**
+   * Get the nodes a hero has from a set of talents, leaving out any talents that nothing connects to.
+   * @param {object[]} talents
+   * @param {object[]} granted                  Talents from a background, which don't need a connection
+   * @param {Map<string, object>} nodeById
+   * @returns {Set<string>}
+   */
+  function getReachedNodes(talents, granted, nodeById) {
+    const nodeIds = new Set(["origin", ...granted.flatMap(t => t.nodeIds)]);
+    let remaining = talents;
+    let connected;
+    do {
+      connected = remaining.filter(t => isConnected(t, nodeIds, nodeById));
+      remaining = remaining.filter(t => !connected.includes(t));
+      for ( const talent of connected ) for ( const id of talent.nodeIds ) nodeIds.add(id);
+    } while ( connected.length );
+    return nodeIds;
+  }
+
+  /**
+   * Explain why a hero can't take a talent yet. The hero's actual ability scores aren't known, so this only checks
+   * whether any hero could have the scores for all of their talents at this level.
+   * @param {object} talent
+   * @param {object} hero
+   * @param {number|null} hero.level            No level or talent point limit if null
+   * @param {object[]} hero.talents             Every talent the hero has
+   * @param {object[]} hero.bought              The talents that cost points. The others don't need any scores.
+   * @param {number} hero.available             Unspent talent points
+   * @param {Set<string>} hero.nodeIds          From getReachedNodes
+   * @param {Map<string, object>} nodeById
+   * @returns {string[]}                        Empty if the hero can take the talent
+   */
+  function getLockReasons(talent, {level, talents, bought, available, nodeIds}, nodeById) {
+    const reasons = [];
+    if ( !isConnected(talent, nodeIds, nodeById) ) reasons.push("Take a talent connected to this one first.");
+
+    const needed = getRequirements(talent).level;
+    const signatureCount = talents.filter(isSignature).length;
+    const signatureLevel = isSignature(talent) ? findLevel(l => getSignatureLimit(l) > signatureCount) : 0;
+    if ( signatureLevel === Infinity ) reasons.push(`A hero can't have more than ${signatures.max} signature talents.`);
+    else if ( Math.max(needed, signatureLevel) > (level ?? MAX_LEVEL) ) {
+      reasons.push(signatureLevel > needed
+        ? `Another signature talent needs level ${signatureLevel}.`
+        : `Needs level ${needed}.`);
+    }
+    const scoreLevel = getScoreLevel(getBuildRequirements([...bought, talent]).scores);
+    if ( scoreLevel > MAX_LEVEL ) reasons.push("No hero could have the stats for this and your other talents.");
+    else if ( scoreLevel > Math.max(level ?? MAX_LEVEL, needed) ) {
+      reasons.push(`The stats for this and your other talents need level ${scoreLevel}.`);
+    }
+    if ( (level !== null) && (available < 1) ) reasons.push("No talent points left.");
+    return reasons;
+  }
+
+  window.CrucibleBuildRules = {
+    MAX_LEVEL, isSignature, getTalentPoints, getSignatureLimit, getRequirements, getBuildRequirements,
+    getScoreLevel, isConnected, getReachedNodes, getLockReasons
+  };
 })();

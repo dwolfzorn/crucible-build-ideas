@@ -1,19 +1,14 @@
 (function() {
-  const {escapeHtml, uniqueSorted} = window.CrucibleUtil;
-  const {
-    POPOUT_TRUNCATE_LENGTH, ABILITY_COLORS,
-    createSvgEl, buildGraph, fitToView, activatePanZoom, renderPopouts, renderActions
-  } = window.CrucibleTreeView;
+  const {escapeHtml, uniqueSorted, talentMatches} = window.CrucibleUtil;
+  const {ABILITY_COLORS, buildGraph, fitToView, activatePanZoom} = window.CrucibleTreeView;
+  const {formatNeeds, renderActions, renderAddControls, activateAddButtons} = window.CrucibleTalentCard;
+  const {talentById, nodeById, ownBuild} = window.CrucibleHeroBuild;
 
   function matches(talent, {query, tier, type, ability, training, talentIds}) {
     if ( talentIds ) {
       return talentIds.has(talent.id);
     }
-    if ( query ) {
-      const actionText = talent.actions.flatMap(a => [a.name, a.description]);
-      const haystack = [talent.name, talent.description, ...actionText].join(" ").toLowerCase();
-      if ( !haystack.includes(query) ) return false;
-    }
+    if ( query && !talentMatches(talent, query) ) return false;
     if ( tier ) {
       if ( !talent.placements.some(p => String(p.tier) === tier) ) return false;
     }
@@ -34,31 +29,37 @@
     return `<span class="pill pill--ability" style="border-color:${color};color:${color}">${escapeHtml(ability)}</span>`;
   }
 
-  function renderTalentCard(talent) {
-    const pills = [];
-    for ( const p of talent.placements ) {
-      pills.push(`<span class="pill pill--tier">tier ${escapeHtml(String(p.tier))}</span>`);
-      pills.push(`<span class="pill pill--type">${escapeHtml(p.type)}</span>`);
-      for ( const a of p.abilities ) pills.push(abilityPill(a));
-    }
-    if ( talent.training ) pills.push(`<span class="pill pill--training">${escapeHtml(talent.training)}</span>`);
+  function renderSpellcraft({rune, gesture, inflection}) {
+    return Object.entries({rune, gesture, inflection}).filter(([, value]) => value)
+      .map(([label, value]) => `<span>${label}: ${escapeHtml(value)}</span>`).join("");
+  }
 
-    const lines = [];
-    const placementSummary = talent.placements.map(p => p.id).join(", ") || "no tree placement";
-    lines.push(`<span>nodes: ${escapeHtml(placementSummary)}</span>`);
-    if ( talent.rune || talent.gesture || talent.inflection ) {
-      lines.push(`<span>spellcraft: ${escapeHtml(talent.rune || "-")}/${escapeHtml(talent.gesture || "-")}/${escapeHtml(talent.inflection || "-")}</span>`);
-    }
-    if ( talent.actions.length ) lines.push(`<span>actions: ${escapeHtml(talent.actions.map(a => a.name).join(", "))}</span>`);
+  function renderTalentCard(talent) {
+    const {button, reasons, owned} = renderAddControls(talent, ownBuild);
+    // A signature on two nodes would otherwise repeat its tier and type
+    const pills = new Set(talent.placements.flatMap(p => [
+      `<span class="pill pill--tier">tier ${escapeHtml(String(p.tier))}</span>`,
+      `<span class="pill pill--type">${escapeHtml(p.type)}</span>`,
+      ...p.abilities.map(abilityPill)
+    ]));
+    if ( talent.training ) pills.add(`<span class="pill pill--training">trains ${escapeHtml(talent.training)}</span>`);
 
     return `
-      <div class="talent-card" data-talent-id="${escapeHtml(talent.id)}">
-        <h3>${escapeHtml(talent.name)} <small>[${escapeHtml(talent.id)}]</small></h3>
-        ${pills.length ? `<div class="pills">${pills.join("")}</div>` : ""}
-        <div class="meta">${lines.join("")}</div>
+      <div class="talent-card${owned ? " talent-card--added" : ""}" data-talent-id="${escapeHtml(talent.id)}">
+        <div class="talent-card-header"><h3>${escapeHtml(talent.name)}</h3>${button}</div>
+        ${reasons}
+        <div class="pills">${[...pills].join("")}</div>
+        <div class="meta"><span>${escapeHtml(formatNeeds(talent))}</span>${renderSpellcraft(talent)}</div>
         <p>${escapeHtml(talent.description)}</p>
+        ${renderActions(talent.actions)}
       </div>
     `;
+  }
+
+  /** Summarize the build that the Add buttons change, such as "Your build: 5 talents, 4 points left". */
+  function renderBuildStatus({level, talents, available}) {
+    const points = (level === null) ? "" : `, ${Math.abs(available)} point${Math.abs(available) === 1 ? "" : "s"} ${available < 0 ? "over" : "left"}`;
+    return `Your build: ${talents.length} talent${talents.length === 1 ? "" : "s"}${points}`;
   }
 
   (window.CrucibleTools = window.CrucibleTools || []).push({
@@ -73,8 +74,6 @@
         return;
       }
 
-      const nodeById = new Map(nodes.map(n => [n.id, n]));
-      const talentById = new Map(talents.map(t => [t.id, t]));
       const onTreeNodes = nodes.filter(n => n.onTree);
 
       const tiers = uniqueSorted(talents.flatMap(t => t.placements.map(p => p.tier)));
@@ -93,14 +92,17 @@
               <label class="filter-field"><span>Tier</span><select id="ts-tier"><option value="">Any</option>${optionList(tiers)}</select></label>
               <label class="filter-field"><span>Type</span><select id="ts-type"><option value="">Any</option>${optionList(types)}</select></label>
               <label class="filter-field"><span>Ability</span><select id="ts-ability"><option value="">Any</option>${optionList(abilities)}</select></label>
-              <label class="filter-field"><span>Training</span><select id="ts-training"><option value="">Any</option>${optionList(trainings)}</select></label>
+              <label class="filter-field"><span>Trains</span><select id="ts-training"><option value="">Any</option>${optionList(trainings)}</select></label>
+            </div>
+            <div class="ts-build-status">
+              <span id="ts-build" aria-live="polite"></span>
+              <button type="button" class="link-button" id="ts-open-builder">Open builder</button>
             </div>
             <div class="result-count" id="ts-count"></div>
             <div id="ts-results"></div>
           </aside>
           <div class="tree-viewport" id="tte-viewport">
             <svg id="tte-svg"></svg>
-            <div class="tree-popouts" id="tte-popouts"></div>
             <div class="tree-controls"><button id="tte-reset">Reset view</button></div>
             <div class="tree-legend" id="tte-legend"></div>
           </div>
@@ -108,7 +110,6 @@
       `;
 
       const svg = container.querySelector("#tte-svg");
-      const popoutLayer = container.querySelector("#tte-popouts");
       const legend = container.querySelector("#tte-legend");
 
       legend.innerHTML = Object.entries(ABILITY_COLORS)
@@ -116,44 +117,14 @@
         .join("");
 
       const {g, nodeG} = buildGraph(svg, nodes, nodeById);
-      const popoutLineG = createSvgEl("g", {class: "tte-popout-lines"});
-      svg.appendChild(popoutLineG);
 
       let selectedNode = null;
       let state = fitToView(svg, g, onTreeNodes.map(n => n.point));
-      const expandedIds = new Set();
-
-      const projectPoint = point => ({x: state.tx + (point.x * state.scale), y: state.ty + (point.y * state.scale)});
-
-      const renderCard = talent => {
-        if ( !talent ) return {html: `<p class="tte-popout-empty">No talent assigned</p>`, className: ""};
-        const isLong = talent.description.length > POPOUT_TRUNCATE_LENGTH;
-        const expanded = expandedIds.has(talent.id);
-        const text = (isLong && !expanded) ? `${talent.description.slice(0, POPOUT_TRUNCATE_LENGTH)}...` : talent.description;
-        const toggle = isLong
-          ? `<button type="button" class="tte-popout-toggle" data-talent-id="${escapeHtml(talent.id)}">${expanded ? "Show less" : "Read more"}</button>`
-          : "";
-        return {
-          html: `<h4>${escapeHtml(talent.name)}</h4><p>${escapeHtml(text)}</p>${renderActions(talent.actions)}${toggle}`,
-          className: expanded ? "tte-popout--expanded" : ""
-        };
-      };
-
-      const refreshPopouts = () => renderPopouts(popoutLayer, popoutLineG, selectedNode, talentById, projectPoint, renderCard);
-
-      popoutLayer.addEventListener("click", e => {
-        const id = e.target?.dataset?.talentId;
-        if ( !id ) return;
-        if ( expandedIds.has(id) ) expandedIds.delete(id);
-        else expandedIds.add(id);
-        refreshPopouts();
-      });
 
       const getState = () => state;
       const setState = next => {
         state = next;
         g.setAttribute("transform", `translate(${state.tx},${state.ty}) scale(${state.scale})`);
-        refreshPopouts();
       };
       const {wasDragged} = activatePanZoom(svg, g, getState, setState);
 
@@ -166,6 +137,7 @@
       const training = container.querySelector("#ts-training");
       const results = container.querySelector("#ts-results");
       const count = container.querySelector("#ts-count");
+      const buildStatus = container.querySelector("#ts-build");
 
       let nodeTalentIds = null;
 
@@ -193,6 +165,7 @@
         count.textContent = `${filtered.length} of ${talents.length} talents`;
         results.innerHTML = filtered.map(renderTalentCard).join("") || "<p>No talents matched.</p>";
         highlightFilteredNodes(filtered);
+        buildStatus.textContent = renderBuildStatus(ownBuild.plan);
       }
 
       for ( const el of [query, tier, type, ability, training] ) {
@@ -202,7 +175,10 @@
         });
       }
 
+      activateAddButtons(results, ownBuild);
+
       results.addEventListener("click", e => {
+        if ( e.target.closest("button") ) return;
         const card = e.target.closest(".talent-card");
         if ( !card ) return;
         const talent = talentById.get(card.dataset.talentId);
@@ -213,11 +189,9 @@
 
       function selectNode(id) {
         for ( const el of nodeG.querySelectorAll(".tte-node--selected") ) el.classList.remove("tte-node--selected");
-        if ( selectedNode?.id !== id ) expandedIds.clear();
         const shape = nodeG.querySelector(`[data-node-id="${CSS.escape(id)}"]`);
         shape?.classList.add("tte-node--selected");
         selectedNode = nodeById.get(id);
-        refreshPopouts();
 
         // Filter search results down to this node's talent(s).
         query.value = "";
@@ -231,7 +205,6 @@
 
       container.querySelector("#tte-reset").addEventListener("click", () => {
         selectedNode = null;
-        expandedIds.clear();
         nodeTalentIds = null;
         for ( const el of nodeG.querySelectorAll(".tte-node--selected") ) el.classList.remove("tte-node--selected");
         setState(fitToView(svg, g, onTreeNodes.map(n => n.point)));
@@ -244,15 +217,16 @@
         if ( !id ) {
           for ( const el of nodeG.querySelectorAll(".tte-node--selected") ) el.classList.remove("tte-node--selected");
           selectedNode = null;
-          expandedIds.clear();
           nodeTalentIds = null;
-          refreshPopouts();
           renderSearch();
           return;
         }
         selectNode(id);
       });
 
+      container.querySelector("#ts-open-builder").addEventListener("click", () => window.CrucibleUtil.openTool("character-builder"));
+
+      ownBuild.subscribe(renderSearch);
       renderSearch();
     }
   });

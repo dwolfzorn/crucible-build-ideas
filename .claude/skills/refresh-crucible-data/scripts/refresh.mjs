@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Refresh the talent list, talent tree graph, iconic spell list, and game rules in crucible-build-ideas from a local
- * crucible checkout.
+ * Refresh the talent list, talent tree graph, iconic spell list, backgrounds, and game rules in crucible-build-ideas
+ * from a local crucible checkout.
  *
  *   node refresh.mjs [--check] [--force] [--crucible <dir>] [--site <dir>]
  *
@@ -48,6 +48,7 @@ const DATA_FILES = {
   TALENTS: inSite("tools", "web", "talents-data.js"),
   TREE_NODES: inSite("tools", "web", "tree-data.js"),
   SPELLS: inSite("tools", "web", "spells-data.js"),
+  BACKGROUNDS: inSite("tools", "web", "backgrounds-data.js"),
   CRUCIBLE_RULES: inSite("tools", "web", "rules-data.js")
 };
 const SITE_PAGE = inSite("index.html");
@@ -142,11 +143,39 @@ function auditList(type, entries, source) {
   }
 }
 
-function auditData({TALENTS, TREE_NODES, SPELLS}, loadYaml) {
+/** Compare each background's free talents with its source. */
+function auditBackgrounds(backgrounds, talents, source) {
+  const talentIds = new Set(talents.map(t => t.id));
+  const entries = new Map(backgrounds.map(b => [b.id, b]));
+  if ( !source.size ) errors.push("backgrounds: no source files found");
+  for ( const id of entries.keys() ) if ( !source.has(id) ) errors.push(`backgrounds: ${id} isn't in the source`);
+  for ( const [id, doc] of source ) {
+    const entry = entries.get(id);
+    if ( !entry ) {
+      errors.push(`backgrounds: missing ${doc.name}`);
+      continue;
+    }
+    const grants = doc.system?.talents ?? [];
+    if ( entry.name !== doc.name ) errors.push(`backgrounds: ${doc.name} is listed as ${entry.name}`);
+    if ( !grants.length ) warnings.push(`backgrounds: ${doc.name} has no free talents`);
+    if ( (grants.length !== entry.talentIds.length) || !grants.every((g, i) => g.item?.endsWith(`.${entry.talentIds[i]}`)) ) {
+      errors.push(`backgrounds: ${doc.name} has the wrong talents`);
+    }
+    for ( const talentId of entry.talentIds ) {
+      if ( !talentIds.has(talentId) ) warnings.push(`backgrounds: ${doc.name} gives an unknown talent, ${talentId}`);
+    }
+    // The page gives a hero these talents at any level
+    if ( grants.some(g => g.level > 1) ) warnings.push(`backgrounds: ${doc.name} has a talent that needs a higher level, which isn't handled`);
+  }
+  if ( backgrounds.length && !backgrounds.some(b => b.talentIds.length) ) errors.push("backgrounds: none of them have free talents");
+}
+
+function auditData({TALENTS, TREE_NODES, SPELLS, BACKGROUNDS}, loadYaml) {
   const talentSource = loadSource("talent", loadYaml);
   const spellSource = loadSource("spell", loadYaml);
   auditList("talent", TALENTS, talentSource);
   auditList("spell", SPELLS, spellSource);
+  auditBackgrounds(BACKGROUNDS, TALENTS, loadSource("background", loadYaml));
 
   // Details that a change of format would blank out without causing an error
   const nodeById = new Map(TREE_NODES.map(n => [n.id, n]));
@@ -197,10 +226,12 @@ const COPIED_CODE = {
     ]
   },
   requirements: {
-    fingerprint: "88d97077729b7ef7",
+    fingerprint: "66b0b05fc16f2d3f",
     methods: [
       ["module/const/talent-node.mjs", "  #getRequirements() {"],
       ["module/const/talent-node.mjs", "  static getSignatureAllowance(level) {"],
+      ["module/const/talent-node.mjs", "  isConnected(actor) {"],
+      ["module/models/item-talent.mjs", "  assertPrerequisites(actor, strict=true) {"],
       ["module/models/item-talent.mjs", "  #preparePrerequisites() {"]
     ]
   }
@@ -317,6 +348,13 @@ function reportChanges(before, after) {
     differs([a.description, a.actions], [b.description, b.actions]) && "text"
   ].filter(Boolean));
 
+  const talentNames = new Map([...(before.TALENTS ?? []), ...after.TALENTS].map(t => [t.id, t.name]));
+  const getNames = talentIds => talentIds.map(id => talentNames.get(id) ?? id).join(", ") || "none";
+  compare("Backgrounds", "BACKGROUNDS", (a, b) => [
+    differs(a.name, b.name) && `renamed from ${a.name}`,
+    differs(a.talentIds, b.talentIds) && `talents from ${getNames(a.talentIds)} to ${getNames(b.talentIds)}`
+  ].filter(Boolean));
+
   console.log("Game rules");
   if ( !oldRules ) console.log("  Couldn't read the site's current rules to compare");
   else {
@@ -335,6 +373,7 @@ function reportChanges(before, after) {
 
 async function main() {
   const required = [inCrucible("system.json"), inCrucible("_source", "talent"), inCrucible("_source", "spell"),
+    inCrucible("_source", "background"),
     inCrucible("module", "const", "tree.mjs"), inSite("tools", "build-talent-data.mjs"),
     inSite("tools", "validate-builds.mjs"), inSite("tools", "build-page.mjs"), inSite("tools", "lib", "page.mjs"),
     inSite("tools", "web", "builds-data.js"), ...Object.values(DATA_FILES), SITE_PAGE];

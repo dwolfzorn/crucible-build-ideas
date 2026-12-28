@@ -31,7 +31,7 @@ before(() => {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "crucible-refresh-test-"));
   baseDir = path.join(tempDir, "base");
   const copy = (from, to) => fs.cpSync(from, path.join(baseDir, to), {recursive: true});
-  for ( const item of ["_source/talent", "_source/spell", "_source/summons", "module", "lang", "system.json", "package.json"] ) {
+  for ( const item of ["_source/talent", "_source/spell", "_source/summons", "_source/background", "module", "lang", "system.json", "package.json"] ) {
     copy(path.join(CRUCIBLE_DIR, item), path.join("crucible", item));
   }
   for ( const item of ["tools", SCRIPTS, "index.html", "package.json", "node_modules/js-yaml", "node_modules/argparse"] ) {
@@ -65,7 +65,8 @@ function getFiles(dir) {
     game: (...parts) => path.join(dir, "crucible", ...parts),
     site: (...parts) => path.join(dir, "site", ...parts),
     talent: findSource("talent"),
-    spell: findSource("spell")
+    spell: findSource("spell"),
+    background: findSource("background")
   };
 }
 
@@ -151,6 +152,13 @@ scenario("removing an iconic spell updates the spell list", {
   change: ({spell}) => fs.rmSync(spell("Invisibility")),
   exit: 0, updates: true,
   output: ["Iconic spells: 14 -> 13", "Invisibility"]
+});
+
+scenario("changing a background's talents updates the site", {
+  change: ({background}) => edit(background("Acolyte"), "Item.refocus000000000", "Item.grapple000000000"),
+  exit: 0, updates: true,
+  output: ["Acolyte: talents from Refocus, ", " to Grapple, "],
+  page: {exit: 0, output: ["The page passed every check."]}
 });
 
 scenario("rearranging the tree redraws it", {
@@ -240,6 +248,12 @@ scenario("renaming a field in the game stops the refresh", {
   },
   exit: 1, updates: false,
   output: ["no longer used by any source file: training"]
+});
+
+scenario("a loader that drops background talents stops the refresh", {
+  change: ({site}) => edit(site("tools", "lib", "load-backgrounds.mjs"), "doc.system?.talents", "doc.system?.grants"),
+  exit: 1, updates: false,
+  output: ["Acolyte has the wrong talents", "No files were changed"]
 });
 
 scenario("a loader that drops data stops the refresh", {

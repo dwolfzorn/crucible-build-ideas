@@ -1,10 +1,12 @@
 # Crucible build ideas
 Navigate to https://dwolfzorn.github.io/crucible-build-ideas. The following tools are available to navigate the talent tree and create builds.
 
-- **Talent tree search** - search talents by name/description text, tier, type, and ability.
+- **Talent tree search** - search talents by name/description text, tier, type, and ability, and add them to your build.
 - **Iconic spell search** - search iconic spells by name/description text, rune, gesture, and inflection.
 - **Talent tree explorer** - pan/zoom view of the talent tree graph, including off-tree talents.
 - **Character builder** - examples of builds for individual signature talents. These characters would likely be level 3-4.
+  - On the **Build your own** tab, enter a character level to see how many talent points are available, and choose a background to get its three talents for free. The tree highlights what you can take next. If a talent is locked, select its node to see why. Adding a whole signature build skips these limits, but the page warns you if you've spent too many points or need a higher level. It also lists the stats your talents need, and locks a talent if no hero could have the stats for it at that level. It can't tell whether your own hero has them.
+  - Your build is saved in your browser. To share it, use **Copy link to this build**. Opening someone else's link doesn't replace your saved build unless you choose to.
 - **Example builds** - examples of build ideas, comprised of multiple signature talents. These characters would likely be level 7-9.
 
 The talent data and builds are based on Crucible 0.12.0.

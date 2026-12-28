@@ -1,17 +1,18 @@
 (function() {
-  const {escapeHtml} = window.CrucibleUtil;
-  const {getBuildRequirements} = window.CrucibleBuildRules;
+  const {escapeHtml, talentMatches} = window.CrucibleUtil;
+  const {MAX_LEVEL, getTalentPoints, getBuildRequirements} = window.CrucibleBuildRules;
+  const {ABILITY_COLORS, buildGraph, fitToView, activatePanZoom} = window.CrucibleTreeView;
   const {
-    POPOUT_TRUNCATE_LENGTH, ABILITY_COLORS,
-    createSvgEl, buildGraph, fitToView, activatePanZoom, renderPopouts, renderActions
-  } = window.CrucibleTreeView;
+    ABILITY_RING, getAbbreviation, formatScores, formatNeeds, renderActions, renderAddControls, activateAddButtons
+  } = window.CrucibleTalentCard;
+  const {talentById, nodeById, createBuild, ownBuild, sharing} = window.CrucibleHeroBuild;
 
-  // The stats in order around the tree. Each one is next to its neighbors here, and the last is next to the first.
-  const ABILITY_RING = window.CRUCIBLE_RULES.abilities;
+  const BACKGROUNDS = window.BACKGROUNDS;
+  const BACKGROUND_TALENTS = window.CRUCIBLE_RULES.backgroundTalents;
+  const PANEL_GAP = 40;
 
   const getLabel = ability => ability[0].toUpperCase() + ability.slice(1);
-  const getAbbreviation = ability => ability.slice(0, 3).toUpperCase();
-  const sortByName = builds => [...builds].sort((a, b) => a.name.localeCompare(b.name));
+  const sortByName = items => [...items].sort((a, b) => a.name.localeCompare(b.name));
 
   /* -------------------------------------------- */
   /*  Grouping builds                             */
@@ -111,8 +112,7 @@
   function renderBuildSummary(build, talentById) {
     const talents = build.talentIds.map(id => talentById.get(id)).filter(Boolean);
     const {level, signatures, scores} = getBuildRequirements(talents);
-    const needs = ABILITY_RING.filter(a => scores[a] > 1).map(a => `${getAbbreviation(a)} ${scores[a]}`);
-    const details = `Level ${level} | ${signatures.map(t => t.name).join(" + ")} | Needs ${needs.join(", ")}`;
+    const details = `Level ${level} | ${signatures.map(t => t.name).join(" + ")} | Needs ${formatScores(scores)}`;
     return `<p><strong>${escapeHtml(build.name)}:</strong> ${escapeHtml(build.summary)}</p><p class="meta">${escapeHtml(details)}</p>`;
   }
 
@@ -132,13 +132,12 @@
    * @param {HTMLElement} container
    * @param {BuildPickerConfig & object} options
    * @param {Function} options.id                              Gets the full id for an element in this panel
-   * @param {Map<string, object>} options.talentById
-   * @param {Map<string, object>} options.nodeById
    * @param {(talentIds: string[], replace: boolean) => void} options.onChoose
    * @param {() => void} options.onClear
+   * @returns {{clearSummary: () => void}}
    */
   function mountBuildPicker(container, {
-    id, talentById, nodeById, onChoose, onClear,
+    id, onChoose, onClear,
     builds, title, hint, placeholder, groupBuilds, filterByMainStat = false, replaceSelection = false
   }) {
     const placeholderOption = `<option value="">${escapeHtml(placeholder)}</option>`;
@@ -193,26 +192,150 @@
     });
 
     container.querySelector(`#${id("example-clear")}`).addEventListener("click", () => {
-      chosenBuilds = [];
+      clearSummary();
       onClear();
-      renderSummary();
     });
+
+    function clearSummary() {
+      chosenBuilds = [];
+      renderSummary();
+    }
 
     statFilter?.addEventListener("change", renderOptions);
     renderOptions();
+    return {clearSummary};
+  }
+
+  /* -------------------------------------------- */
+  /*  Level, background, and sharing              */
+  /* -------------------------------------------- */
+
+  function renderPoints({level, bought, available, neededLevel, scores, scoreLevel}) {
+    const needs = formatScores(scores);
+    const stats = needs ? `<p class="meta cb-stats">Stats needed: ${needs}</p>` : "";
+    if ( level === null ) return stats;
+    const warnings = [];
+    if ( neededLevel === Infinity ) warnings.push("These talents need more points or signatures than a hero can have.");
+    else if ( neededLevel > level ) warnings.push(`These talents need at least level ${neededLevel}.`);
+    if ( scoreLevel > MAX_LEVEL ) warnings.push("No hero could have all of these stats.");
+    else if ( scoreLevel > level ) warnings.push(`No hero could have these stats before level ${scoreLevel}.`);
+    return `
+      <p class="cb-points-available${available < 0 ? " cb-points-available--over" : ""}">
+        <strong>${Math.abs(available)}</strong> talent point${Math.abs(available) === 1 ? "" : "s"} ${available < 0 ? "over" : "available"}
+      </p>
+      <p class="meta">${bought.length} of ${getTalentPoints(level)} spent</p>
+      ${stats}
+      ${warnings.map(text => `<p class="cb-points-warning">${text}</p>`).join("")}
+    `;
+  }
+
+  /** Explain that this is someone else's build, or that part of it is gone from the game. */
+  function renderNotice() {
+    const missing = sharing.missing
+      ? `<p>${sharing.missing} ${sharing.missing === 1 ? "choice in this build isn't" : "choices in this build aren't"} in the game anymore, so ${sharing.missing === 1 ? "it was" : "they were"} left out.</p>`
+      : "";
+    if ( !sharing.isShared ) return missing;
+    const hasSaved = sharing.hasSavedBuild();
+    return `
+      <p>You opened a shared build.${hasSaved ? " Your own build is still saved." : ""}</p>
+      ${missing}
+      <button type="button" data-action="keep">${hasSaved ? "Replace my build with this" : "Save as my build"}</button>
+      <button type="button" data-action="close">${hasSaved ? "Back to my build" : "Close"}</button>
+    `;
+  }
+
+  /**
+   * Add the fields for choosing a level and background, which show the talent points left, and the button for sharing.
+   * @param {HTMLElement} container
+   * @param {object} options
+   * @param {Function} options.id       Gets the full id for an element in this panel
+   * @param {object} options.build
+   * @returns {{refresh: () => void}}
+   */
+  function mountHeroPicker(container, {id, build}) {
+    container.innerHTML = `
+      <div class="cb-notice" id="${id("notice")}" role="status"></div>
+      <h3><label for="${id("level")}">Character level</label></h3>
+      <p class="meta" id="${id("level-hint")}">Enter a level from 1 to ${MAX_LEVEL} to track talent points. Leave it blank for no limit.</p>
+      <input type="number" class="cb-level-input" id="${id("level")}" min="1" max="${MAX_LEVEL}" step="1" placeholder="Any" aria-describedby="${id("level-hint")}">
+      <h3 class="cb-background-title"><label for="${id("background")}">Background</label></h3>
+      <select class="cb-example-select" id="${id("background")}">
+        <option value="">None</option>
+        ${BACKGROUNDS.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`).join("")}
+      </select>
+      <p class="meta" id="${id("background-talents")}"></p>
+      <div class="cb-points" id="${id("points")}" aria-live="polite"></div>
+      <div class="cb-share">
+        <button type="button" id="${id("copy-link")}">Copy link to this build</button>
+        <p class="meta" id="${id("copy-status")}" role="status"></p>
+        <input type="text" class="cb-level-input" id="${id("link")}" aria-label="Link to this build" readonly hidden>
+      </div>
+    `;
+    const find = suffix => container.querySelector(`#${id(suffix)}`);
+    const [notice, input, select, backgroundTalents, points, copyStatus, link] =
+      ["notice", "level", "background", "background-talents", "points", "copy-status", "link"].map(find);
+
+    function getLevel() {
+      const value = input.valueAsNumber;
+      return Number.isNaN(value) ? null : Math.min(Math.max(Math.trunc(value), 1), MAX_LEVEL);
+    }
+
+    function refresh() {
+      const {level, granted} = build.plan;
+      // Don't change the number while someone is still typing it
+      if ( getLevel() !== level ) input.value = level ?? "";
+      select.value = build.state.background ?? "";
+      const count = `${granted.length} of ${BACKGROUND_TALENTS} free talents`;
+      backgroundTalents.textContent = granted.length
+        ? `${count}: ${granted.map(t => t.name).join(", ")}`
+        : `${count}. Choose a background to get them.`;
+      points.innerHTML = renderPoints(build.plan);
+      notice.innerHTML = renderNotice();
+      // Any link that was copied is for the build as it was
+      copyStatus.textContent = "";
+      link.hidden = true;
+    }
+
+    input.addEventListener("input", () => build.update({level: getLevel()}));
+    // Show the level that's actually being used, such as the maximum after entering a higher number
+    input.addEventListener("change", () => { input.value = getLevel() ?? ""; });
+    select.addEventListener("change", () => build.update({background: select.value || null}));
+
+    notice.addEventListener("click", e => {
+      if ( e.target.dataset.action === "keep" ) sharing.keepShared();
+      else if ( e.target.dataset.action === "close" ) sharing.closeShared();
+    });
+
+    find("copy-link").addEventListener("click", async () => {
+      const url = sharing.getLink();
+      try {
+        await navigator.clipboard.writeText(url);
+        copyStatus.textContent = "Link copied.";
+      } catch {
+        copyStatus.textContent = "Couldn't copy the link. You can copy it from here:";
+        link.value = url;
+        link.hidden = false;
+        link.select();
+      }
+    });
+    return {refresh};
   }
 
   /* -------------------------------------------- */
   /*  Tree panel                                  */
   /* -------------------------------------------- */
 
-  function renderPanel(id) {
+  function renderPanel(id, {followsRules}) {
     const legend = Object.entries(ABILITY_COLORS)
       .map(([ability, color]) => `<span class="legend-item"><i style="background:${color}"></i>${escapeHtml(ability)}</span>`)
       .join("");
+    const availableLegend = followsRules
+      ? `<span class="legend-item"><i class="legend-available"></i>can take next</span>`
+      : "";
     return `
       <div class="tree-explorer cb-explorer">
         <aside class="tree-sidebar tree-sidebar--left">
+          ${followsRules ? `<div class="cb-hero-card"></div>` : ""}
           <div class="example-card"></div>
           <details class="selected-talents-card" open>
             <summary><h3>Selected Talents</h3></summary>
@@ -222,32 +345,53 @@
         </aside>
         <div class="tree-viewport" id="${id("viewport")}">
           <svg id="${id("svg")}"></svg>
-          <div class="tree-popouts" id="${id("popouts")}"></div>
-          <div class="tree-controls"><button id="${id("reset")}">Reset view</button></div>
-          <div class="tree-legend" id="${id("legend")}">${legend}</div>
+          <div class="tree-controls">
+            <button type="button" id="${id("reset")}">Reset view</button>
+            <input type="search" id="${id("find")}" placeholder="Find talents on the tree..." aria-label="Find talents on the tree">
+            <span class="tree-find-count" id="${id("find-count")}" role="status"></span>
+          </div>
+          <div class="tree-legend" id="${id("legend")}">${legend}${availableLegend}</div>
+          <section class="node-panel" id="${id("node-panel")}" aria-label="Talents on this node" hidden></section>
         </div>
       </div>
     `;
   }
 
-  function renderTalentCard(talent, {expanded, added}) {
-    const isLong = talent.description.length > POPOUT_TRUNCATE_LENGTH;
-    const text = (isLong && !expanded) ? `${talent.description.slice(0, POPOUT_TRUNCATE_LENGTH)}...` : talent.description;
-    const toggle = isLong
-      ? `<button type="button" class="tte-popout-toggle" data-talent-id="${escapeHtml(talent.id)}">${expanded ? "Show less" : "Read more"}</button>`
-      : "";
-    const addButton = `<button type="button" class="tte-popout-add${added ? " tte-popout-add--added" : ""}" data-add-talent-id="${escapeHtml(talent.id)}">${added ? "Remove" : "Add"}</button>`;
-    return {
-      html: `<h4>${escapeHtml(talent.name)}</h4><p>${escapeHtml(text)}</p>${renderActions(talent.actions)}<div class="tte-popout-actions">${toggle}${addButton}</div>`,
-      className: `${expanded ? "tte-popout--expanded" : ""}${added ? " tte-popout--added" : ""}`.trim()
-    };
+  /**
+   * @param {object} talent
+   * @param {object} build
+   * @param {boolean} isMatch     Does the talent match the tree's search?
+   */
+  function renderTalentCard(talent, build, isMatch) {
+    const {button, reasons, owned} = renderAddControls(talent, build);
+    return `
+      <article class="node-talent${owned ? " node-talent--added" : ""}${isMatch ? " node-talent--match" : ""}">
+        <div class="talent-card-header"><h4>${escapeHtml(talent.name)}</h4>${button}</div>
+        ${reasons}
+        <p class="meta">${escapeHtml(formatNeeds(talent))}</p>
+        <p>${escapeHtml(talent.description)}</p>
+        ${renderActions(talent.actions)}
+      </article>
+    `;
   }
 
-  function renderSelectedTalents(talents) {
+  /**
+   * @param {object[]} talents
+   * @param {object} plan
+   * @param {Set<string>} plan.grantedIds        Talents from the hero's background, which can't be removed
+   * @param {Set<string>} plan.disconnectedIds   Talents that nothing connects to
+   * @param {boolean} followsRules
+   */
+  function renderSelectedTalents(talents, {grantedIds, disconnectedIds}, followsRules) {
     return talents.map(t => `
       <li>
-        <span>${escapeHtml(t.name)}</span>
-        <button type="button" class="remove-talent" data-talent-id="${escapeHtml(t.id)}" title="Remove">&times;</button>
+        <span>
+          ${escapeHtml(t.name)}
+          ${followsRules && disconnectedIds.has(t.id) ? `<small class="cb-points-warning">Not connected</small>` : ""}
+        </span>
+        ${grantedIds.has(t.id)
+          ? `<small class="selected-talent-source">Background</small>`
+          : `<button type="button" class="remove-talent" data-talent-id="${escapeHtml(t.id)}" title="Remove" aria-label="Remove ${escapeHtml(t.name)}">&times;</button>`}
       </li>
     `).join("") || `<li class="selected-talent-empty">Click a node to add talents.</li>`;
   }
@@ -258,121 +402,144 @@
    * @param {object} options
    * @param {string} options.idPrefix               Keeps element ids unique when there's more than one panel
    * @param {object[]} options.nodes
-   * @param {object[]} options.talents
+   * @param {object} options.build                  From createBuild. If it follows the rules, people can choose a
+   *                                                level and background, and only add talents the hero could take.
    * @param {BuildPickerConfig} options.picker
    */
-  function mountTreePanel(container, {idPrefix, nodes, talents, picker}) {
+  function mountTreePanel(container, {idPrefix, nodes, build, picker}) {
+    const {followsRules} = build;
     const id = suffix => `${idPrefix}-${suffix}`;
-    const nodeById = new Map(nodes.map(n => [n.id, n]));
-    const talentById = new Map(talents.map(t => [t.id, t]));
     const onTreePoints = nodes.filter(n => n.onTree).map(n => n.point);
 
-    container.innerHTML = renderPanel(id);
-    const svg = container.querySelector(`#${id("svg")}`);
-    const popoutLayer = container.querySelector(`#${id("popouts")}`);
-    const selectedList = container.querySelector(`#${id("selected")}`);
-    const selectedCount = container.querySelector(`#${id("count")}`);
+    container.innerHTML = renderPanel(id, {followsRules});
+    const find = suffix => container.querySelector(`#${id(suffix)}`);
+    const [svg, nodePanel, selectedList, selectedCount, search, searchCount] =
+      ["svg", "node-panel", "selected", "count", "find", "find-count"].map(find);
 
     const {g, nodeG} = buildGraph(svg, nodes, nodeById);
-    const popoutLineG = createSvgEl("g", {class: "tte-popout-lines"});
-    svg.appendChild(popoutLineG);
+    const shapes = [...nodeG.querySelectorAll(".tte-node")].map(shape => {
+      const node = nodeById.get(shape.dataset.nodeId);
+      return {shape, node, talents: node.talentIds.map(tid => talentById.get(tid))};
+    });
 
     let selectedNode = null;
     let view = fitToView(svg, g, onTreePoints);
-    const expandedIds = new Set();
-    const addedTalentIds = new Set();
 
-    const projectPoint = point => ({x: view.tx + (point.x * view.scale), y: view.ty + (point.y * view.scale)});
-
-    const renderCard = talent => talent
-      ? renderTalentCard(talent, {expanded: expandedIds.has(talent.id), added: addedTalentIds.has(talent.id)})
-      : {html: `<p class="tte-popout-empty">No talent assigned</p>`, className: ""};
-
-    const refreshPopouts = () => renderPopouts(popoutLayer, popoutLineG, selectedNode, talentById, projectPoint, renderCard);
-
-    /** Update everything that shows which talents are selected. */
-    function refreshTalents() {
-      for ( const shape of nodeG.querySelectorAll(".tte-node") ) {
-        const owned = nodeById.get(shape.dataset.nodeId).talentIds.some(tid => addedTalentIds.has(tid));
-        shape.classList.toggle("tte-node--owned", owned);
-      }
-      const added = [...addedTalentIds].map(tid => talentById.get(tid)).filter(Boolean)
-        .sort((a, b) => a.name.localeCompare(b.name));
-      selectedCount.textContent = `${added.length} talent${added.length === 1 ? "" : "s"} selected`;
-      selectedList.innerHTML = renderSelectedTalents(added);
-      refreshPopouts();
-    }
-
-    function toggle(set, value) {
-      if ( !set.delete(value) ) set.add(value);
-    }
-
-    function clearSelectedNode() {
-      selectedNode = null;
-      expandedIds.clear();
-      for ( const el of nodeG.querySelectorAll(".tte-node--selected") ) el.classList.remove("tte-node--selected");
-    }
+    const heroPicker = followsRules ? mountHeroPicker(container.querySelector(".cb-hero-card"), {id, build}) : null;
 
     function setView(next) {
       view = next;
       g.setAttribute("transform", `translate(${view.tx},${view.ty}) scale(${view.scale})`);
-      refreshPopouts();
     }
 
-    popoutLayer.addEventListener("click", e => {
-      const {addTalentId, talentId} = e.target.dataset;
-      if ( addTalentId ) {
-        toggle(addedTalentIds, addTalentId);
-        refreshTalents();
+    /* The talents on the selected node */
+
+    function refreshNodePanel() {
+      nodePanel.hidden = !selectedNode;
+      if ( !selectedNode ) {
+        nodePanel.innerHTML = "";
+        return;
       }
-      else if ( talentId ) {
-        toggle(expandedIds, talentId);
-        refreshPopouts();
-      }
+      const query = getQuery();
+      const talents = selectedNode.talentIds.map(tid => talentById.get(tid)).filter(Boolean);
+      nodePanel.innerHTML = `
+        <header class="node-panel-header">
+          <h3>${talents.length} talent${talents.length === 1 ? "" : "s"}</h3>
+          <button type="button" class="node-panel-close" aria-label="Close">&times;</button>
+        </header>
+        ${talents.map(t => renderTalentCard(t, build, Boolean(query) && talentMatches(t, query))).join("")
+          || `<p class="node-panel-empty">No talents here.</p>`}
+      `;
+    }
+
+    function selectNode(node) {
+      selectedNode = node;
+      for ( const {shape, node: other} of shapes ) shape.classList.toggle("tte-node--selected", other === node);
+      refreshNodePanel();
+      if ( !node ) return;
+      nodePanel.scrollTop = 0;
+      // Move the tree if the panel would cover the node
+      const right = svg.clientWidth - nodePanel.offsetWidth - PANEL_GAP;
+      const overlap = view.tx + (node.point.x * view.scale) - right;
+      if ( overlap > 0 ) setView({...view, tx: view.tx - overlap});
+    }
+
+    activateAddButtons(nodePanel, build);
+    nodePanel.addEventListener("click", e => {
+      if ( e.target.closest(".node-panel-close") ) selectNode(null);
     });
+
+    /* Finding talents on the tree */
+
+    const getQuery = () => search.value.trim().toLowerCase();
+
+    function refreshSearch() {
+      const query = getQuery();
+      const matches = new Set();
+      for ( const {shape, talents} of shapes ) {
+        const found = query ? talents.filter(t => talentMatches(t, query)) : [];
+        for ( const talent of found ) matches.add(talent);
+        shape.classList.toggle("tte-node--match", found.length > 0);
+      }
+      svg.classList.toggle("searching", Boolean(query));
+      searchCount.textContent = query ? `${matches.size || "No"} match${matches.size === 1 ? "" : "es"}` : "";
+      refreshNodePanel();
+    }
+
+    search.addEventListener("input", refreshSearch);
+
+    /* The build */
+
+    function refreshBuild() {
+      const {plan} = build;
+      const {talents: owned, ownedIds, grantedIds} = plan;
+      for ( const {shape, talents} of shapes ) {
+        shape.classList.toggle("tte-node--owned", talents.some(t => ownedIds.has(t.id)));
+        shape.classList.toggle("tte-node--available",
+          followsRules && talents.some(t => !ownedIds.has(t.id) && !build.getLockReasons(t).length));
+      }
+      selectedCount.textContent = `${owned.length} talent${owned.length === 1 ? "" : "s"} selected${grantedIds.size ? `, including ${grantedIds.size} from your background` : ""}`;
+      selectedList.innerHTML = renderSelectedTalents(sortByName(owned), plan, followsRules);
+      heroPicker?.refresh();
+      refreshNodePanel();
+    }
 
     selectedList.addEventListener("click", e => {
       const {talentId} = e.target.dataset;
-      if ( !talentId ) return;
-      toggle(addedTalentIds, talentId);
-      refreshTalents();
+      if ( talentId ) build.toggle(talentId);
     });
 
     const {wasDragged} = activatePanZoom(svg, g, () => view, setView);
 
-    container.querySelector(`#${id("reset")}`).addEventListener("click", () => {
-      clearSelectedNode();
+    find("reset").addEventListener("click", () => {
+      selectNode(null);
       setView(fitToView(svg, g, onTreePoints));
     });
 
     svg.addEventListener("click", e => {
       if ( wasDragged() ) return;
-      const node = nodeById.get(e.target.dataset.nodeId);
-      if ( node && (node === selectedNode) ) return;
-      clearSelectedNode();
-      if ( node ) {
-        selectedNode = node;
-        e.target.classList.add("tte-node--selected");
-      }
-      refreshPopouts();
+      const node = nodeById.get(e.target.dataset.nodeId) ?? null;
+      if ( node !== selectedNode ) selectNode(node);
     });
 
-    mountBuildPicker(container.querySelector(".example-card"), {
-      ...picker, id, talentById, nodeById,
+    const buildPicker = mountBuildPicker(container.querySelector(".example-card"), {
+      ...picker, id,
       onChoose: (talentIds, replace) => {
-        clearSelectedNode();
-        if ( replace ) addedTalentIds.clear();
-        for ( const talentId of talentIds ) addedTalentIds.add(talentId);
-        refreshTalents();
+        selectNode(null);
+        if ( replace ) build.update({talentIds});
+        else build.add(talentIds);
       },
       onClear: () => {
-        clearSelectedNode();
-        addedTalentIds.clear();
-        refreshTalents();
+        selectNode(null);
+        build.update({talentIds: []});
       }
     });
 
-    refreshTalents();
+    build.subscribe(({loaded}) => {
+      if ( loaded ) buildPicker.clearSummary();
+      refreshBuild();
+    });
+    refreshBuild();
   }
 
   /* -------------------------------------------- */
@@ -405,8 +572,7 @@
 
     async mount(container) {
       const nodes = window.TREE_NODES;
-      const talents = window.TALENTS;
-      if ( !nodes || !talents ) {
+      if ( !nodes ) {
         container.innerHTML = `<p>Could not load tree data. Run <code>npm run data</code>, then <code>npm run build</code>.</p>`;
         return;
       }
@@ -434,13 +600,16 @@
         if ( !mountedTabs.has(tabName) ) {
           mountedTabs.add(tabName);
           mountTreePanel(container.querySelector(`.cb-tab-panel[data-tab="${tabName}"]`),
-            {idPrefix: `cb-${tabName}`, nodes, talents, picker: PICKERS[tabName]});
+            {idPrefix: `cb-${tabName}`, nodes, picker: PICKERS[tabName], build: tabName === "own" ? ownBuild : createBuild()});
         }
       }
 
       for ( const item of tabNavItems ) item.addEventListener("click", () => activateTab(item.dataset.tab));
 
       activateTab("own");
+      ownBuild.subscribe(({loaded}) => {
+        if ( loaded ) activateTab("own");
+      });
     }
   });
 })();

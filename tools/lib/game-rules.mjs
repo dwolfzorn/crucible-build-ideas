@@ -32,6 +32,7 @@ function findEntries(text, pattern, label, getEntry) {
  * @property {Record<string, {level: number, ability: number}>} nodeTiers  The level and stat each tier needs
  * @property {{max: number, levelInterval: number}} signatures
  * @property {{initial: number, perLevel: number}} talentPoints
+ * @property {number} backgroundTalents                 The most free talents a background can give
  * @property {{initial: number, maxInitial: number, perLevel: number, primaryStart: number, secondaryStart: number}} abilityPoints
  */
 
@@ -60,6 +61,8 @@ export async function getGameRules() {
   const [levelInterval] = findNumbers(talents, /SIGNATURE_LEVEL_INTERVAL = (\d+);/, "signature level interval");
   const [initialTalents, talentsPerLevel] = findNumbers(hero,
     /talent: \{total: (\d+) \+ \(effectiveLevel ?\* ?(\d+)\),/, "talent points");
+  const [backgroundTalents] = findNumbers("module/models/item-background.mjs",
+    /GRANTS = Object\.freeze\(\{[^}]*?\btalents: (\d+)/, "number of background talents");
   const [initialAbility] = findNumbers(hero, /ability: \{pool: (\d+), total: effectiveLevel,/, "ability points");
   const [maxInitial] = findNumbers("module/models/actor-base.mjs",
     /base: new fields\.NumberField\(\{\.\.\.requiredInteger, initial: 0, min: 0, max: (\d+)\}\)/, "starting ability point limit");
@@ -74,6 +77,7 @@ export async function getGameRules() {
       m => [m[1], {level: Number(m[2]), ability: Number(m[3])}]),
     signatures: {max, levelInterval},
     talentPoints: {initial: initialTalents, perLevel: talentsPerLevel},
+    backgroundTalents,
     // The pattern above only matches if heroes gain 1 point per level
     abilityPoints: {initial: initialAbility, maxInitial, perLevel: 1, primaryStart, secondaryStart}
   };

@@ -15,7 +15,7 @@ description: >
 
 # Refresh Crucible data
 
-Update the talent list, iconic spell list, talent tree visual, and game rules in
+Update the talent list, iconic spell list, talent tree visual, backgrounds, and game rules in
 `crucible-build-ideas` to match the local `crucible` repo. Always update them together, because
 they depend on each other.
 
@@ -26,7 +26,7 @@ expect `crucible` to be in the same parent folder. They work from any current fo
 
 | Location | Purpose |
 | --- | --- |
-| `crucible` | Game files: `_source/talent`, `_source/spell`, `_source/summons`, `module`, and `lang/en.json` |
+| `crucible` | Game files: `_source/talent`, `_source/spell`, `_source/summons`, `_source/background`, `module`, and `lang/en.json` |
 | `crucible-build-ideas/tools` | The generator, build checker, page source, and tests. See `tools/README.md`. |
 | `crucible-build-ideas/tools/web/builds-data.js` | The builds, which are edited by hand |
 | `crucible-build-ideas/index.html` | The published page, which is generated from `tools/web` |
@@ -204,9 +204,9 @@ location or format, then update its pattern in `game-rules.mjs`. Don't type in t
 because it won't update when the game does. If the rule works differently now, also update the
 code that uses it, including `build-rules.js` and `validate-builds.mjs`.
 
-**The code for talent requirements has changed.** Compare `#getRequirements` and
-`getSignatureAllowance` in `module/const/talent-node.mjs`, and `#preparePrerequisites` in
-`module/models/item-talent.mjs`, with `tools/web/build-rules.js`. Use git history to see what
+**The code for talent requirements has changed.** Compare `#getRequirements`,
+`isConnected`, and `getSignatureAllowance` in `module/const/talent-node.mjs`, and
+`#preparePrerequisites` and `assertPrerequisites` in `module/models/item-talent.mjs`, with `tools/web/build-rules.js`. Use git history to see what
 changed, then update `build-rules.js` and the rules in the site's README. Once they match, replace
 the `requirements` fingerprint in `COPIED_CODE` in `refresh.mjs` with the value from the warning.
 

@@ -7,7 +7,7 @@ import {loadWebScripts} from "./web-scripts.mjs";
 
 export const {TALENTS, TREE_NODES, CRUCIBLE_RULES, SIGNATURE_BUILDS, EXAMPLE_BUILDS, CrucibleBuildRules} = loadWebScripts(
   "rules-data.js", "talents-data.js", "tree-data.js", "builds-data.js", "build-rules.js");
-const {isSignature, getTalentPoints, getSignatureLimit, getRequirements, getBuildRequirements} = CrucibleBuildRules;
+const {isSignature, getTalentPoints, getSignatureLimit, getRequirements, getBuildRequirements, isConnected} = CrucibleBuildRules;
 const {abilities: ABILITIES, abilityPoints} = CRUCIBLE_RULES;
 
 export const talentById = new Map(TALENTS.map(t => [t.id, t]));
@@ -72,7 +72,7 @@ export function planOrder(talents, maxLevel) {
       const options = talents.filter(t => {
         if ( owned.has(t) || (getRequirements(t).level > level) ) return false;
         if ( isSignature(t) && (signatures >= getSignatureLimit(level)) ) return false;
-        if ( !t.nodeIds.some(id => (nodeById.get(id).tier === 0) || nodeById.get(id).connected.some(c => nodes.has(c))) ) return false;
+        if ( !isConnected(t, nodes, nodeById) ) return false;
         return canAffordScores([...milestones, {level, scores: getScores([...owned, t])}]);
       });
       // Signatures first, then whatever sits lowest on the tree

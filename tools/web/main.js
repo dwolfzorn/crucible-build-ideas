@@ -1,4 +1,5 @@
 const TOOLS = window.CrucibleTools || [];
+const {sharing} = window.CrucibleHeroBuild;
 
 const nav = document.getElementById("tool-nav");
 const panel = document.getElementById("tool-panel");
@@ -28,4 +29,14 @@ for ( const tool of TOOLS ) {
   nav.appendChild(li);
 }
 
-activate(TOOLS[0]);
+const openTool = id => activate(TOOLS.find(t => t.id === id));
+window.CrucibleUtil.openTool = openTool;
+
+/** Open a build from a link that's pasted into this tab. Links in a new tab are opened as the page loads. */
+window.addEventListener("hashchange", () => {
+  sharing.open();
+  if ( sharing.isShared ) openTool("character-builder");
+});
+
+if ( sharing.isShared ) openTool("character-builder");
+else activate(TOOLS[0]);

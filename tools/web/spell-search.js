@@ -1,6 +1,6 @@
 (function() {
   const {escapeHtml, uniqueSorted} = window.CrucibleUtil;
-  const {renderActions} = window.CrucibleTreeView;
+  const {renderActions} = window.CrucibleTalentCard;
 
   function matches(spell, {query, rune, gesture, inflection}) {
     if ( query ) {
@@ -47,7 +47,7 @@
     return `
       <div class="talent-card spell-card">
         ${renderEquation(spell)}
-        <h3>${escapeHtml(spell.name)} <small>[${escapeHtml(spell.id)}]</small></h3>
+        <h3>${escapeHtml(spell.name)}</h3>
         <p>${escapeHtml(spell.description)}</p>
         ${renderActions(spell.actions)}
       </div>

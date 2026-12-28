@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
  * Open the built page in headless Chrome or Edge. Check that each talent tree is drawn from the page's
- * data, that both searches show every entry, and that switching tools doesn't lose a build or search.
+ * data, that both searches show every entry, that a hero's level, background, and connections limit which
+ * talents can be added, that builds can be shared and changed from either tool, and that switching tools doesn't lose
+ * a build or search.
  * Then save a screenshot of the talent tree.
  *
  *   node check-page.mjs [--page <index.html>] [--screenshot <file.png>]
@@ -105,6 +107,166 @@ function checkPage() {
     results.push(`${label}: ${text}`);
   }
 
+  /** Talents should use up the points for the chosen level, and none can be added once they're gone. */
+  function checkTalentPoints() {
+    const {MAX_LEVEL, getTalentPoints} = window.CrucibleBuildRules;
+    const input = document.getElementById("cb-own-level");
+    const select = document.getElementById("cb-own-example-select");
+    const before = failures.length;
+    const expect = (label, actual, expected) => {
+      if ( actual !== expected ) failures.push(`Talent points: ${label} is "${actual}" instead of "${expected}"`);
+    };
+    const setLevel = value => {
+      input.value = value;
+      for ( const type of ["input", "change"] ) input.dispatchEvent(new Event(type));
+    };
+    const getPoints = () => document.querySelector("#cb-own-points .cb-points-available")?.textContent.trim().replace(/\s+/g, " ") ?? "";
+    const describe = n => `${Math.abs(n)} talent point${Math.abs(n) === 1 ? "" : "s"} ${n < 0 ? "over" : "available"}`;
+    const getButton = talent => {
+      document.querySelector(`#cb-own-svg [data-node-id="${talent.nodeIds[0]}"]`)
+        .dispatchEvent(new MouseEvent("click", {bubbles: true}));
+      return document.querySelector(`#cb-own-node-panel [data-add-talent-id="${talent.id}"]`);
+    };
+
+    const total = getTalentPoints(1);
+    const talents = window.TALENTS.filter(t => t.placements[0]?.onTree && (t.placements[0].tier === 0)).slice(0, total + 1);
+    expect("the text with no level", getPoints(), "");
+    setLevel(1);
+    talents.slice(0, total).forEach((talent, i) => {
+      expect(`the text after ${i} talents`, getPoints(), describe(total - i));
+      getButton(talent).click();
+    });
+    expect("the text with every point spent", getPoints(), describe(0));
+    expect("blocking another talent", getButton(talents[total]).disabled, true);
+    getButton(talents[0]).click();
+    expect("the text after removing a talent", getPoints(), describe(1));
+    expect("blocking a talent with a point left", getButton(talents[total]).disabled, false);
+
+    // A signature build adds several talents at once, so it can go over
+    document.getElementById("cb-own-example-clear").click();
+    const option = select.querySelector("optgroup option");
+    const build = window.SIGNATURE_BUILDS[option.value];
+    select.value = option.value;
+    select.dispatchEvent(new Event("change"));
+    expect("the text with a signature build", getPoints(), describe(total - build.talentIds.length));
+    expect("the level warning", Boolean(document.querySelector("#cb-own-points .cb-points-warning")), true);
+
+    setLevel(MAX_LEVEL + 1);
+    expect("the highest level", input.value, String(MAX_LEVEL));
+    document.getElementById("cb-own-example-clear").click();
+
+    // Background talents are free, can't be removed, and open the nodes next to them
+    const background = document.getElementById("cb-own-background");
+    const setBackground = id => {
+      background.value = id;
+      background.dispatchEvent(new Event("change"));
+    };
+    const talentById = new Map(window.TALENTS.map(t => [t.id, t]));
+    const nodeById = new Map(window.TREE_NODES.map(n => [n.id, n]));
+    const getNodes = ids => [...ids].sort().join(" ");
+    const getAvailable = () => getNodes([...document.querySelectorAll("#cb-own-svg .tte-node--available")].map(el => el.dataset.nodeId));
+    const getExpected = ownedIds => {
+      const owned = new Set(["origin", ...ownedIds.flatMap(id => talentById.get(id).nodeIds)]);
+      return getNodes(window.TREE_NODES.filter(n => n.onTree && n.talentIds.some(id => !ownedIds.includes(id) && talentById.get(id)
+        .nodeIds.some(nid => (nodeById.get(nid).tier === 0) || nodeById.get(nid).connected.some(c => owned.has(c))))).map(n => n.id));
+    };
+    const [first] = window.BACKGROUNDS;
+    setLevel(1);
+    getButton(talentById.get(first.talentIds[0])).click();
+    expect("the text before choosing a background", getPoints(), describe(total - 1));
+    const getFree = () => document.getElementById("cb-own-background-talents").textContent.match(/^\d+ of \d+ free talents/)?.[0];
+    const describeFree = n => `${n} of ${window.CRUCIBLE_RULES.backgroundTalents} free talents`;
+    expect("the free talents with no background", getFree(), describeFree(0));
+    setBackground(first.id);
+    expect("the text with a background", getPoints(), describe(total));
+    expect("the free talents with a background", getFree(), describeFree(first.talentIds.length));
+    expect("removing a background talent", getButton(talentById.get(first.talentIds[0])).disabled, true);
+    expect("the background talents in the list", document.querySelectorAll("#cb-own-selected .selected-talent-source").length, first.talentIds.length);
+    setBackground("");
+    expect("the text after removing the background", getPoints(), describe(total - 1));
+    document.getElementById("cb-own-example-clear").click();
+
+    // With no level, only connections matter
+    setLevel("");
+    expect("the text after clearing the level", getPoints(), "");
+    expect("the available nodes with no talents", getAvailable(), getExpected([]));
+    setBackground(first.id);
+    expect("the available nodes with a background", getAvailable(), getExpected(first.talentIds));
+    setBackground("");
+    const distant = window.TALENTS.find(t => t.placements.length && t.placements.every(p => p.onTree && (p.tier > 3)));
+    expect("blocking a talent that isn't connected", getButton(distant).disabled, true);
+    expect("explaining the block", document.querySelector("#cb-own-node-panel .talent-lock")?.textContent.includes("connected"), true);
+
+    // Removing the talents that a signature depends on leaves it disconnected
+    const signature = window.SIGNATURE_BUILDS[0].talentIds.map(id => talentById.get(id));
+    select.value = "0";
+    select.dispatchEvent(new Event("change"));
+    expect("disconnected talents in a signature build", document.querySelectorAll("#cb-own-selected .cb-points-warning").length, 0);
+    for ( const talent of signature.filter(t => t.placements.every(p => p.type !== "signature")) ) {
+      document.querySelector(`#cb-own-selected [data-talent-id="${talent.id}"]`).click();
+    }
+    expect("disconnected talents after removing the path", document.querySelectorAll("#cb-own-selected .cb-points-warning").length, 1);
+    document.getElementById("cb-own-example-clear").click();
+    document.getElementById("cb-own-reset").click();
+    if ( failures.length === before ) results.push("Talent points: the level, background, and connections limit which talents can be added");
+  }
+
+  /** The builder and Talent search should share one build, and a link should open a build without replacing it. */
+  function checkSharedBuild() {
+    const before = failures.length;
+    const expect = (label, actual, expected) => {
+      if ( actual !== expected ) failures.push(`Shared build: ${label} is "${actual}" instead of "${expected}"`);
+    };
+    const {ownBuild} = window.CrucibleHeroBuild;
+    const getSelected = () => document.querySelectorAll("#cb-own-selected .remove-talent").length;
+    const [first, second] = window.TALENTS.filter(t => t.placements.every(p => p.tier === 0));
+
+    openTool("Talent search");
+    const getAdd = () => document.querySelector(`#ts-results [data-add-talent-id="${first.id}"]`);
+    getAdd().click();
+    expect("the button in Talent search", getAdd().textContent, "Remove");
+    expect("the summary in Talent search", document.getElementById("ts-build").textContent, "Your build: 1 talent");
+    document.getElementById("ts-open-builder").click();
+    expect("the number of talents in the builder", getSelected(), 1);
+
+    const openLink = hash => {
+      window.history.replaceState(null, "", hash);
+      window.dispatchEvent(new Event("hashchange"));
+    };
+    const notice = document.getElementById("cb-own-notice");
+    openLink(`#level=2&talents=${first.id}.${second.id}.notATalent000000`);
+    expect("the number of talents in a link", getSelected(), 2);
+    expect("the level in a link", document.getElementById("cb-own-level").value, "2");
+    expect("the notice about missing talents", notice.textContent.includes("1 choice in this build isn't in the game anymore"), true);
+    notice.querySelector('[data-action="close"]').click();
+    expect("the number of talents after closing a link", getSelected(), 1);
+    expect("the notice after closing a link", notice.textContent.trim(), "");
+    expect("the address after closing a link", window.location.hash, "");
+    ownBuild.update({level: null, background: null, talentIds: []});
+
+    // Every node that isn't a match is faded
+    const find = document.getElementById("cb-own-find");
+    const setFind = value => {
+      find.value = value;
+      find.dispatchEvent(new Event("input"));
+    };
+    setFind(first.name);
+    const matches = [...document.querySelectorAll("#cb-own-svg .tte-node--match")].map(el => el.dataset.nodeId);
+    expect("finding a talent on the tree", matches.includes(first.nodeIds[0]) && (matches.length < window.TREE_NODES.length / 2), true);
+    setFind("");
+    expect("the matches after clearing the search", document.querySelectorAll("#cb-own-svg .tte-node--match").length, 0);
+
+    // The panel shouldn't cover the node that was selected
+    const right = window.TREE_NODES.filter(n => n.onTree).sort((a, b) => b.point.x - a.point.x)[0];
+    const shape = document.querySelector(`#cb-own-svg [data-node-id="${right.id}"]`);
+    shape.dispatchEvent(new MouseEvent("click", {bubbles: true}));
+    const panel = document.getElementById("cb-own-node-panel").getBoundingClientRect();
+    expect("the panel covering its node", shape.getBoundingClientRect().right > panel.left, false);
+    document.getElementById("cb-own-reset").click();
+    expect("the panel after resetting the view", document.getElementById("cb-own-node-panel").hidden, true);
+    if ( failures.length === before ) results.push("Shared build: search, links, and the builder all work on the same build");
+  }
+
   /** A build and a search should both still be there after opening another tool. */
   function checkSwitchingTools() {
     const getState = () => [
@@ -143,6 +305,10 @@ function checkPage() {
     for ( const tab of ["own", "prebuilt"] ) {
       document.querySelector(`.cb-tab-nav-item[data-tab="${tab}"]`).click();
       checkTree(`Character builder tree (${tab})`, document.getElementById(`cb-${tab}-svg`));
+      if ( tab === "own" ) {
+        checkTalentPoints();
+        checkSharedBuild();
+      }
     }
     checkSwitchingTools();
     openTool("Iconic spell search");

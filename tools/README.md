@@ -36,15 +36,17 @@ data, then reviews and updates the builds. To refresh only the data, use `/refre
 | --- | --- |
 | `lib/game.mjs` | Finds and reads the `crucible` repo. Other tools use this to get the game files. |
 | `lib/game-rules.mjs` | Reads the rules, stat colors, and node shapes from the game's code |
-| `lib/load-*.mjs` | Create the talent, tree, and spell data |
+| `lib/load-*.mjs` | Create the talent, tree, spell, and background data |
 | `lib/build-checks.mjs` | Decides whether a hero can reach a build. The build checker, review, and planner all use this. |
 | `lib/page.mjs` | Combines the files in `web` into one page, and checks whether the page has been edited by hand |
 | `builds-reviewed.json` | The Crucible commit that the builds were last reviewed for. `npm run review -- --done` updates it. |
 | `web/builds-data.js` | **The builds. Edit this file by hand.** |
-| `web/rules-data.js`, `web/spells-data.js`, `web/talents-data.js`, `web/tree-data.js` | Generated data. Don't edit these files. |
-| `web/build-rules.js` | Works out each build's level and required stats, for both the page and the build checker |
+| `web/backgrounds-data.js`, `web/rules-data.js`, `web/spells-data.js`, `web/talents-data.js`, `web/tree-data.js` | Generated data. Don't edit these files. |
+| `web/build-rules.js` | Works out each build's level and required stats, and why a talent is locked, for both the page and the build checker |
+| `web/hero-build.js` | Keeps track of a person's own build, including saving and sharing it |
+| `web/talent-card.js` | The parts of a talent's card that Talent search and the Character builder share |
 | `web/index.html` | Lists the page's styles and scripts. Add new scripts here. |
-| `test/` | Tests for the refresh, page check, and build tools |
+| `test/` | Tests for the refresh, page check, build tools, and a person's own build |
 
 The main `index.html` is generated, so make changes in `web` instead. The page includes a
 checksum, and the build stops if the page has been edited since it was built.

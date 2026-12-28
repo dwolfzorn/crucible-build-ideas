@@ -58,7 +58,7 @@ function refreshData() {
 // The tests run in order, and each continues from the one before
 before(() => {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "crucible-builds-test-"));
-  for ( const item of ["_source/talent", "_source/spell", "_source/summons", "module", "lang", "system.json", "package.json"] ) {
+  for ( const item of ["_source/talent", "_source/spell", "_source/summons", "_source/background", "module", "lang", "system.json", "package.json"] ) {
     fs.cpSync(path.join(CRUCIBLE_DIR, item), game(item), {recursive: true});
   }
   for ( const item of ["tools", "index.html", "package.json", "node_modules/js-yaml", "node_modules/argparse", "node_modules/commander"] ) {

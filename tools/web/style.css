@@ -364,10 +364,53 @@ body {
   fill-opacity: 1;
 }
 
+/* A node with a talent the hero could take next */
+.cb-explorer .tte-node--available:not(.tte-node--selected) {
+  stroke-width: 7;
+  stroke-opacity: 1;
+}
+
+.cb-explorer .tte-node--available:not(.tte-node--owned) {
+  fill-opacity: 0.55;
+}
+
+/* While searching the tree, fade everything that doesn't match */
+.cb-explorer svg.searching .tte-node:not(.tte-node--match) {
+  opacity: 0.2;
+}
+
+.cb-explorer svg.searching .tte-node--match {
+  fill-opacity: 1;
+}
+
+.legend-item .legend-available {
+  border: 2px solid #ffffff;
+}
+
 .tree-controls {
   position: absolute;
   top: 0.5rem;
   left: 0.5rem;
+}
+
+.tree-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tree-controls input {
+  width: 200px;
+  background: #14130f;
+  border: 1px solid #3a362c;
+  color: #e8e3d8;
+  padding: 0.4rem 0.6rem;
+  border-radius: 4px;
+}
+
+.tree-find-count {
+  font-size: 0.8rem;
+  color: #a59f8e;
 }
 
 .tree-controls button {
@@ -515,6 +558,15 @@ body {
   overflow-wrap: anywhere;
 }
 
+.selected-talent-list li small {
+  display: block;
+}
+
+.selected-talent-source {
+  flex: 0 0 auto;
+  color: #a59f8e;
+}
+
 .selected-talent-empty {
   color: #a59f8e;
   font-style: italic;
@@ -525,6 +577,41 @@ body {
   margin-top: 1rem;
   padding-top: 0.75rem;
   border-top: 1px solid #3a362c;
+}
+
+.cb-level-input {
+  width: 100%;
+  background: #0b0909;
+  border: 1px solid #3a362c;
+  color: #e8e3d8;
+  padding: 0.4rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+}
+
+.tree-sidebar .cb-background-title {
+  margin-top: 0.75rem;
+}
+
+.cb-points p {
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.cb-points .cb-points-available {
+  font-size: 0.9rem;
+}
+
+.cb-points-available strong {
+  color: #c9a857;
+  font-size: 1.3rem;
+}
+
+.cb-points-available--over,
+.cb-points-available--over strong,
+.cb-points-warning {
+  color: #ff8a7a;
 }
 
 .cb-example-select {
@@ -582,66 +669,99 @@ body {
   color: #d72828;
 }
 
-.tree-popouts {
+/* The talents on the selected node, over the right side of the tree */
+.node-panel {
   position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.tte-popout {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  pointer-events: auto;
-  width: 200px;
+  top: 0.5rem;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  width: min(340px, 60%);
+  overflow-y: auto;
   border: 1px solid #c9a857;
   border-radius: 6px;
-  padding: 0.5rem 0.6rem;
-  background: rgba(20, 19, 15, 0.95);
+  padding: 0 0.75rem 0.75rem;
+  background: rgba(20, 19, 15, 0.97);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
-  cursor: pointer;
 }
 
-.tte-popout h4 {
-  margin: 0 0 0.25rem;
-  font-size: 0.85rem;
-  color: #c9a857;
+.node-panel[hidden] {
+  display: none;
 }
 
-.tte-popout p {
-  margin: 0;
-  font-size: 0.75rem;
-  line-height: 1.35;
-}
-
-.tte-popout--expanded {
-  width: 320px;
-  z-index: 1;
-}
-
-.tte-popout-toggle {
-  display: inline-block;
-  margin-top: 0.35rem;
-  background: none;
-  border: none;
-  color: #c9a857;
-  font-size: 0.75rem;
-  text-decoration: underline;
-  cursor: pointer;
-  padding: 0;
-}
-
-.tte-popout--added {
-  border-color: #3ddc55;
-}
-
-.tte-popout-actions {
+.node-panel-header {
+  position: sticky;
+  top: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 0.35rem;
+  padding: 0.6rem 0;
+  background: #14130f;
 }
 
-.tte-popout-add {
+.node-panel-header h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: #c9a857;
+}
+
+.node-panel-close {
+  background: none;
+  border: none;
+  color: #e8e3d8;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.node-panel-empty {
+  color: #a59f8e;
+  font-style: italic;
+}
+
+.node-talent {
+  border: 1px solid #3a362c;
+  border-radius: 6px;
+  padding: 0.5rem 0.6rem;
+  margin-bottom: 0.5rem;
+  background: #201f1a;
+}
+
+.node-talent--match {
+  border-color: #ffffff;
+}
+
+.node-talent--added,
+.talent-card--added {
+  border-color: #3ddc55;
+}
+
+.node-talent h4 {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #c9a857;
+}
+
+.node-talent p {
+  margin: 0.3rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.talent-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.node-talent .talent-lock,
+.talent-card .talent-lock {
+  margin: 0.2rem 0 0.4rem;
+  font-size: 0.8rem;
+  color: #ff8a7a;
+}
+
+.talent-add {
   background: #3a362c;
   border: 1px solid #c9a857;
   color: #e8e3d8;
@@ -651,51 +771,95 @@ body {
   cursor: pointer;
 }
 
-.tte-popout-add--added {
+.talent-add:disabled {
+  cursor: not-allowed;
+}
+
+.talent-add:disabled:not(.talent-add--added) {
+  border-color: #3a362c;
+  color: #a59f8e;
+}
+
+.talent-add--added {
   background: #1f3a24;
   border-color: #3ddc55;
   color: #3ddc55;
 }
 
-.tte-popout-empty {
-  color: #a59f8e;
-  font-style: italic;
-}
-
-.tte-popout-abilities {
+.talent-actions {
   margin-top: 0.4rem;
   padding-top: 0.4rem;
   border-top: 1px solid #3a362c;
 }
 
-.tte-popout-ability {
+.talent-action {
   margin-bottom: 0.3rem;
 }
 
-.tte-popout-ability strong {
+.talent-action strong {
   display: block;
   font-size: 0.75rem;
   color: #c9a857;
 }
 
-.tte-popout-ability span {
+.talent-action span {
   display: block;
   font-size: 0.72rem;
   line-height: 1.3;
   color: #c9c3b4;
 }
 
-.talent-card .tte-popout-ability strong {
+.talent-card .talent-action strong {
   font-size: 0.9rem;
 }
 
-.talent-card .tte-popout-ability span {
+.talent-card .talent-action span {
   font-size: 0.9rem;
 }
 
-.tte-popout-line {
-  stroke: #c9a857;
-  stroke-width: 2;
-  stroke-dasharray: 4 3;
-  opacity: 0.8;
+.talent-card .talent-lock {
+  color: #a59f8e;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #c9a857;
+  font-size: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ts-build-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.cb-notice:not(:empty) {
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #c9a857;
+  border-radius: 6px;
+}
+
+.cb-notice p {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.cb-notice button {
+  margin-bottom: 0.3rem;
+}
+
+.cb-share {
+  margin-top: 0.75rem;
+}
+
+.cb-share .meta {
+  margin: 0.4rem 0;
 }

@@ -8,5 +8,11 @@
     return [...new Set(values)].sort();
   }
 
-  window.CrucibleUtil = {escapeHtml, uniqueSorted};
+  /** Does a talent's name, description, or actions include this text? The text must be lowercase. */
+  function talentMatches(talent, text) {
+    const actionText = talent.actions.flatMap(a => [a.name, a.description]);
+    return [talent.name, talent.description, ...actionText].join(" ").toLowerCase().includes(text);
+  }
+
+  window.CrucibleUtil = {escapeHtml, uniqueSorted, talentMatches};
 })();

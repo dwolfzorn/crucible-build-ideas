@@ -116,6 +116,7 @@ window.CRUCIBLE_RULES = {
     "initial": 3,
     "perLevel": 3
   },
+  "backgroundTalents": 3,
   "abilityPoints": {
     "initial": 9,
     "maxInitial": 3,
