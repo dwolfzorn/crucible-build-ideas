@@ -42,7 +42,7 @@ data, then reviews and updates the builds. To refresh only the data, use `/refre
 | `builds-reviewed.json` | The Crucible commit that the builds were last reviewed for. `npm run review -- --done` updates it. |
 | `web/builds-data.js` | **The builds. Edit this file by hand.** |
 | `web/backgrounds-data.js`, `web/rules-data.js`, `web/spells-data.js`, `web/talents-data.js`, `web/tree-data.js` | Generated data. Don't edit these files. |
-| `web/build-rules.js` | Works out each build's level and required stats, and why a talent is locked, for both the page and the build checker |
+| `web/build-rules.js` | Works out each build's level and required stats, why a talent is locked, and the order to take talents in, for both the page and the build checker |
 | `web/hero-build.js` | Keeps track of a person's own build, including saving and sharing it |
 | `web/talent-card.js` | The parts of a talent's card that Talent search and the Character builder share |
 | `web/index.html` | Lists the page's styles and scripts. Add new scripts here. |

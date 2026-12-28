@@ -5,10 +5,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {test} from "node:test";
-import {canAffordScores} from "../lib/build-checks.mjs";
 import {WEB_DIR} from "../lib/page.mjs";
 
-const SCRIPTS = ["rules-data.js", "talents-data.js", "tree-data.js", "backgrounds-data.js", "build-rules.js", "hero-build.js"];
+const SCRIPTS = ["rules-data.js", "talents-data.js", "tree-data.js", "backgrounds-data.js", "builds-data.js", "build-rules.js", "hero-build.js"];
 const KEY = "crucible-build";
 
 /** Load the page's scripts as if the page had just been opened. */
@@ -26,7 +25,8 @@ function openPage({hash = "", storage = {}, blockStorage = false} = {}) {
   return {window, storage, ...window.CrucibleHeroBuild};
 }
 
-const {window: {TALENTS, BACKGROUNDS, CRUCIBLE_RULES, CrucibleBuildRules}} = openPage();
+const {window: {TALENTS, BACKGROUNDS, EXAMPLE_BUILDS, CRUCIBLE_RULES, CrucibleBuildRules}, talentById, nodeById} = openPage();
+const {canAffordScores, planOrder, getTalentPoints} = CrucibleBuildRules;
 const firstRing = TALENTS.filter(t => t.placements.some(p => p.tier === 0)).map(t => t.id);
 const [background] = BACKGROUNDS;
 
@@ -98,11 +98,49 @@ test("the level for a set of scores matches the build checker", () => {
 });
 
 test("a talent is locked if no hero could have the stats for it", () => {
-  const {ownBuild, talentById} = openPage();
+  const {ownBuild} = openPage();
   // One talent from the highest tier in every stat needs far more than a level 1 hero can have
   const highest = CRUCIBLE_RULES.abilities.map(a => TALENTS.filter(t => t.placements.some(p => p.abilities.includes(a)))
     .sort((x, y) => y.placements[0].tier - x.placements[0].tier)[0].id);
   ownBuild.update({level: 1, talentIds: highest.slice(1)});
   assert.ok(ownBuild.plan.scoreLevel > 1);
   assert.match(ownBuild.getLockReasons(talentById.get(highest[0])).join(" "), /stats for this and your other talents/);
+});
+
+test("undoing puts back the open build, the saved build, and the address", () => {
+  const storage = {[KEY]: `talents=${firstRing[0]}`};
+  const page = openPage({hash: `#talents=${firstRing[1]}`, storage});
+  for ( const change of [() => page.sharing.keepShared(), () => page.sharing.replace({level: 3, background: null, talentIds: [firstRing[2]]})] ) {
+    const undo = page.sharing.snapshot();
+    change();
+    assert.equal(page.sharing.isShared, false);
+    assert.doesNotMatch(storage[KEY], new RegExp(firstRing[0]));
+    undo();
+    assert.equal(page.sharing.isShared, true);
+    assert.deepEqual(page.ownBuild.state.talentIds, [firstRing[1]]);
+    assert.equal(page.window.location.hash, `#talents=${firstRing[1]}`);
+    assert.match(storage[KEY], new RegExp(firstRing[0]));
+  }
+});
+
+test("the order by level never spends more points than a hero has", () => {
+  for ( const build of EXAMPLE_BUILDS ) {
+    const talents = build.talentIds.map(id => talentById.get(id));
+    const {levels, stuck} = planOrder(talents, 9, nodeById);
+    assert.deepEqual(stuck, [], build.name);
+    let count = 0;
+    for ( const {level, talents: taken} of levels ) {
+      count += taken.length;
+      assert.ok(count <= getTalentPoints(level), `${build.name} at level ${level}`);
+    }
+    assert.equal(count, talents.length);
+  }
+});
+
+test("a background can connect talents that nothing else does", () => {
+  const granted = background.talentIds.map(id => talentById.get(id));
+  const nodes = new Set(granted.flatMap(t => t.nodeIds));
+  const next = TALENTS.find(t => t.nodeIds.every(id => (nodeById.get(id).tier === 1) && nodeById.get(id).connected.some(c => nodes.has(c))));
+  assert.deepEqual(planOrder([next], 3, nodeById).stuck, [next]);
+  assert.deepEqual(planOrder([next], 3, nodeById, granted).stuck, []);
 });

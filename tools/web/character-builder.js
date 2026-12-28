@@ -1,9 +1,9 @@
 (function() {
-  const {escapeHtml, talentMatches} = window.CrucibleUtil;
-  const {MAX_LEVEL, getTalentPoints, getBuildRequirements} = window.CrucibleBuildRules;
-  const {ABILITY_COLORS, buildGraph, fitToView, activatePanZoom} = window.CrucibleTreeView;
+  const {escapeHtml, talentMatches, showUndo, hideUndo} = window.CrucibleUtil;
+  const {MAX_LEVEL, getTalentPoints, getBuildRequirements, planOrder} = window.CrucibleBuildRules;
+  const {ABILITY_COLORS, buildGraph, fitToView, activatePanZoom, findNode} = window.CrucibleTreeView;
   const {
-    ABILITY_RING, getAbbreviation, formatScores, formatNeeds, renderActions, renderAddControls, activateAddButtons
+    ABILITY_RING, getAbbreviation, formatScores, renderActions, renderAddControls, activateAddButtons
   } = window.CrucibleTalentCard;
   const {talentById, nodeById, createBuild, ownBuild, sharing} = window.CrucibleHeroBuild;
 
@@ -125,6 +125,7 @@
    * @property {Function} groupBuilds           Sorts builds into the menu's groups
    * @property {boolean} [filterByMainStat]     Show checkboxes that filter builds by main stat
    * @property {boolean} [replaceSelection]     Replace the current talents with the build's, instead of adding to them
+   * @property {boolean} [canCustomize]         Show a button that copies the talents to Build your own
    */
 
   /**
@@ -138,7 +139,7 @@
    */
   function mountBuildPicker(container, {
     id, onChoose, onClear,
-    builds, title, hint, placeholder, groupBuilds, filterByMainStat = false, replaceSelection = false
+    builds, title, hint, placeholder, groupBuilds, filterByMainStat = false, replaceSelection = false, canCustomize = false
   }) {
     const placeholderOption = `<option value="">${escapeHtml(placeholder)}</option>`;
     container.innerHTML = `
@@ -157,6 +158,7 @@
       <p class="meta">${escapeHtml(hint)}</p>
       <select class="cb-example-select" id="${id("example-select")}">${placeholderOption}</select>
       <button type="button" id="${id("example-clear")}">Clear all talents</button>
+      ${canCustomize ? `<button type="button" id="${id("customize")}" disabled>Customize this build</button>` : ""}
       <div class="cb-example-summary" id="${id("example-summary")}"></div>
     `;
 
@@ -302,7 +304,11 @@
     select.addEventListener("change", () => build.update({background: select.value || null}));
 
     notice.addEventListener("click", e => {
-      if ( e.target.dataset.action === "keep" ) sharing.keepShared();
+      if ( e.target.dataset.action === "keep" ) {
+        const undo = sharing.hasSavedBuild() ? sharing.snapshot() : null;
+        sharing.keepShared();
+        if ( undo ) showUndo("Replaced your build.", undo);
+      }
       else if ( e.target.dataset.action === "close" ) sharing.closeShared();
     });
 
@@ -342,6 +348,10 @@
             <p class="meta" id="${id("count")}">0 talents selected</p>
             <ul class="selected-talent-list" id="${id("selected")}"></ul>
           </details>
+          <details class="selected-talents-card" id="${id("order-card")}">
+            <summary><h3>Order by level</h3></summary>
+            <div id="${id("order")}"></div>
+          </details>
         </aside>
         <div class="tree-viewport" id="${id("viewport")}">
           <svg id="${id("svg")}"></svg>
@@ -363,12 +373,12 @@
    * @param {boolean} isMatch     Does the talent match the tree's search?
    */
   function renderTalentCard(talent, build, isMatch) {
-    const {button, reasons, owned} = renderAddControls(talent, build);
+    const {button, reasons, needs, owned} = renderAddControls(talent, build);
     return `
       <article class="node-talent${owned ? " node-talent--added" : ""}${isMatch ? " node-talent--match" : ""}">
         <div class="talent-card-header"><h4>${escapeHtml(talent.name)}</h4>${button}</div>
         ${reasons}
-        <p class="meta">${escapeHtml(formatNeeds(talent))}</p>
+        <p class="meta">${needs}</p>
         <p>${escapeHtml(talent.description)}</p>
         ${renderActions(talent.actions)}
       </article>
@@ -396,6 +406,20 @@
     `).join("") || `<li class="selected-talent-empty">Click a node to add talents.</li>`;
   }
 
+  /** Show which talents to take at each level. */
+  function renderOrder({level, bought, granted}) {
+    if ( !bought.length ) return `<p class="meta">Add some talents to see when to take them.</p>`;
+    const {levels, stuck} = planOrder(bought, level ?? MAX_LEVEL, nodeById, granted);
+    const getNames = talents => escapeHtml(talents.map(t => t.name).join(", "));
+    return `
+      <p class="meta">One order that works, if the hero's stats are chosen to suit it.</p>
+      <ol class="level-order">
+        ${levels.map(l => `<li><strong>Level ${l.level}</strong> ${getNames(l.talents)}</li>`).join("")}
+      </ol>
+      ${stuck.length ? `<p class="cb-points-warning">Couldn't fit by level ${level ?? MAX_LEVEL}: ${getNames(stuck)}</p>` : ""}
+    `;
+  }
+
   /**
    * Add a panel with a build picker, a list of selected talents, and its own talent tree.
    * @param {HTMLElement} container
@@ -409,12 +433,13 @@
   function mountTreePanel(container, {idPrefix, nodes, build, picker}) {
     const {followsRules} = build;
     const id = suffix => `${idPrefix}-${suffix}`;
-    const onTreePoints = nodes.filter(n => n.onTree).map(n => n.point);
+    const onTreeNodes = nodes.filter(n => n.onTree);
+    const onTreePoints = onTreeNodes.map(n => n.point);
 
     container.innerHTML = renderPanel(id, {followsRules});
     const find = suffix => container.querySelector(`#${id(suffix)}`);
-    const [svg, nodePanel, selectedList, selectedCount, search, searchCount] =
-      ["svg", "node-panel", "selected", "count", "find", "find-count"].map(find);
+    const [svg, nodePanel, selectedList, selectedCount, search, searchCount, orderCard, order] =
+      ["svg", "node-panel", "selected", "count", "find", "find-count", "order-card", "order"].map(find);
 
     const {g, nodeG} = buildGraph(svg, nodes, nodeById);
     const shapes = [...nodeG.querySelectorAll(".tte-node")].map(shape => {
@@ -458,10 +483,13 @@
       refreshNodePanel();
       if ( !node ) return;
       nodePanel.scrollTop = 0;
-      // Move the tree if the panel would cover the node
-      const right = svg.clientWidth - nodePanel.offsetWidth - PANEL_GAP;
-      const overlap = view.tx + (node.point.x * view.scale) - right;
-      if ( overlap > 0 ) setView({...view, tx: view.tx - overlap});
+      // Move the tree if the panel would cover the node. On a phone the panel is across the bottom instead of on the right.
+      const isAcross = nodePanel.offsetWidth > svg.clientWidth * 0.8;
+      const overlapX = isAcross ? 0 : view.tx + (node.point.x * view.scale) - (nodePanel.offsetLeft - PANEL_GAP);
+      const overlapY = isAcross ? view.ty + (node.point.y * view.scale) - (nodePanel.offsetTop - PANEL_GAP) : 0;
+      if ( (overlapX > 0) || (overlapY > 0) ) {
+        setView({...view, tx: view.tx - Math.max(overlapX, 0), ty: view.ty - Math.max(overlapY, 0)});
+      }
     }
 
     activateAddButtons(nodePanel, build);
@@ -501,8 +529,16 @@
       selectedCount.textContent = `${owned.length} talent${owned.length === 1 ? "" : "s"} selected${grantedIds.size ? `, including ${grantedIds.size} from your background` : ""}`;
       selectedList.innerHTML = renderSelectedTalents(sortByName(owned), plan, followsRules);
       heroPicker?.refresh();
+      if ( customize ) customize.disabled = !owned.length;
       refreshNodePanel();
+      refreshOrder();
     }
+
+    function refreshOrder() {
+      if ( orderCard.open ) order.innerHTML = renderOrder(build.plan);
+    }
+
+    orderCard.addEventListener("toggle", refreshOrder);
 
     selectedList.addEventListener("click", e => {
       const {talentId} = e.target.dataset;
@@ -518,7 +554,7 @@
 
     svg.addEventListener("click", e => {
       if ( wasDragged() ) return;
-      const node = nodeById.get(e.target.dataset.nodeId) ?? null;
+      const node = findNode(e, onTreeNodes, view);
       if ( node !== selectedNode ) selectNode(node);
     });
 
@@ -530,12 +566,24 @@
         else build.add(talentIds);
       },
       onClear: () => {
+        const undo = build.state.talentIds.length ? build.snapshot() : null;
         selectNode(null);
         build.update({talentIds: []});
+        if ( undo ) showUndo("Cleared all talents.", undo);
       }
     });
 
+    const customize = find("customize");
+    customize?.addEventListener("click", () => {
+      const {neededLevel, scoreLevel} = build.plan;
+      const level = Math.max(neededLevel, scoreLevel);
+      const undo = sharing.hasSavedBuild() || sharing.isShared ? sharing.snapshot() : null;
+      sharing.replace({level: level > MAX_LEVEL ? null : level, background: null, talentIds: build.state.talentIds});
+      if ( undo ) showUndo("Replaced your build with a copy of this one.", undo);
+    });
+
     build.subscribe(({loaded}) => {
+      hideUndo(); // Undoing would also lose this change
       if ( loaded ) buildPicker.clearSummary();
       refreshBuild();
     });
@@ -549,7 +597,7 @@
   const PICKERS = {
     own: {
       builds: window.SIGNATURE_BUILDS,
-      title: "Example Characters",
+      title: "Signature builds",
       hint: "Choosing a build adds its talents to your current selection.",
       placeholder: "— Add a signature talent —",
       groupBuilds: groupBySignatureNode
@@ -562,7 +610,8 @@
       placeholder: "— Select an example build —",
       groupBuilds: groupByMainStat,
       filterByMainStat: true,
-      replaceSelection: true
+      replaceSelection: true,
+      canCustomize: true
     }
   };
 

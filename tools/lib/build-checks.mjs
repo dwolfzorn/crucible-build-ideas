@@ -7,8 +7,10 @@ import {loadWebScripts} from "./web-scripts.mjs";
 
 export const {TALENTS, TREE_NODES, CRUCIBLE_RULES, SIGNATURE_BUILDS, EXAMPLE_BUILDS, CrucibleBuildRules} = loadWebScripts(
   "rules-data.js", "talents-data.js", "tree-data.js", "builds-data.js", "build-rules.js");
-const {isSignature, getTalentPoints, getSignatureLimit, getRequirements, getBuildRequirements, isConnected} = CrucibleBuildRules;
-const {abilities: ABILITIES, abilityPoints} = CRUCIBLE_RULES;
+const {getTalentPoints, getRequirements, getBuildRequirements} = CrucibleBuildRules;
+const {abilities: ABILITIES} = CRUCIBLE_RULES;
+
+export const {canAffordScores} = CrucibleBuildRules;
 
 export const talentById = new Map(TALENTS.map(t => [t.id, t]));
 export const nodeById = new Map(TREE_NODES.map(n => [n.id, n]));
@@ -22,71 +24,12 @@ export function getScores(talents) {
   return {...Object.fromEntries(ABILITIES.map(a => [a, 1])), ...getBuildRequirements(talents).scores};
 }
 
-/**
- * Can one hero have all of these scores by each of these levels? A hero's ancestry raises two starting
- * scores, then they spend their starting points, then they gain more points after the first level.
- * Ancestry and starting points can't change, so they must suit every level at once.
- * @param {{level: number, scores: object}[]} milestones   In ascending order of level
- */
-export function canAffordScores(milestones) {
-  for ( const primary of ABILITIES ) {
-    for ( const secondary of ABILITIES ) {
-      if ( primary === secondary ) continue;
-      const initial = ABILITIES.map(a => (a === primary ? abilityPoints.primaryStart : (a === secondary ? abilityPoints.secondaryStart : 1)));
-      const tryBase = (i, pool, base) => {
-        if ( i === ABILITIES.length ) {
-          if ( pool !== 0 ) return false;
-          return milestones.every(({level, scores}) => {
-            const shortfall = ABILITIES.reduce((sum, a, j) => sum + Math.max(scores[a] - initial[j] - base[j], 0), 0);
-            return shortfall <= (Math.max(level, 1) - 1) * abilityPoints.perLevel;
-          });
-        }
-        for ( let b = Math.min(abilityPoints.maxInitial, pool); b >= 0; b-- ) if ( tryBase(i + 1, pool - b, [...base, b]) ) return true;
-        return false;
-      };
-      if ( tryBase(0, abilityPoints.initial, []) ) return true;
-    }
-  }
-  return false;
-}
-
 /* -------------------------------------------- */
 /*  Validation                                  */
 /* -------------------------------------------- */
 
-/**
- * Take talents as early as possible, cheapest and most foundational first, until the build is complete.
- * @param {object[]} talents
- * @param {number} maxLevel
- * @returns {{order: object[], stuck: object[]}}   The talents in the order taken, and any that can't be taken
- */
-export function planOrder(talents, maxLevel) {
-  const owned = new Set();
-  const nodes = new Set(["origin"]);
-  const milestones = [];
-  for ( let level = 1; level <= maxLevel; level++ ) {
-    let progress = true;
-    while ( progress && (owned.size < getTalentPoints(level)) ) {
-      progress = false;
-      const signatures = [...owned].filter(isSignature).length;
-      const options = talents.filter(t => {
-        if ( owned.has(t) || (getRequirements(t).level > level) ) return false;
-        if ( isSignature(t) && (signatures >= getSignatureLimit(level)) ) return false;
-        if ( !isConnected(t, nodes, nodeById) ) return false;
-        return canAffordScores([...milestones, {level, scores: getScores([...owned, t])}]);
-      });
-      // Signatures first, then whatever sits lowest on the tree
-      options.sort((a, b) => (isSignature(b) - isSignature(a)) || (getRequirements(a).level - getRequirements(b).level));
-      if ( options.length ) {
-        owned.add(options[0]);
-        for ( const id of options[0].nodeIds ) nodes.add(id);
-        progress = true;
-      }
-    }
-    milestones.push({level, scores: getScores([...owned])});
-  }
-  return {order: [...owned], stuck: talents.filter(t => !owned.has(t))};
-}
+/** Take a build's talents as early as possible. See build-rules.js. */
+export const planOrder = (talents, maxLevel) => CrucibleBuildRules.planOrder(talents, maxLevel, nodeById);
 
 /** The rules for each kind of build. */
 export const SIGNATURE_RULES = {minSignatures: 1, maxSignatures: 1};

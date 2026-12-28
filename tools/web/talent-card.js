@@ -13,8 +13,7 @@
   }
 
   /** Describe what a talent needs, such as "Needs level 3, DEX 5, STR 5". */
-  function formatNeeds(talent) {
-    const {level, scores} = getRequirements(talent);
+  function formatNeeds({level, scores}) {
     const needs = [level > 1 ? `level ${level}` : "", formatScores(scores)].filter(Boolean).join(", ");
     return needs ? `Needs ${needs}` : "";
   }
@@ -38,16 +37,20 @@
    * Render the button that adds a talent to a build or removes it, and why the talent is locked if it is.
    * @param {object} talent
    * @param {object} build     From CrucibleHeroBuild.createBuild
-   * @returns {{button: string, reasons: string, owned: boolean}}
+   * @returns {{button: string, reasons: string, needs: string, owned: boolean}}
    */
   function renderAddControls(talent, build) {
     const owned = build.plan.ownedIds.has(talent.id);
     const granted = build.plan.grantedIds.has(talent.id);
     const lockReasons = owned ? [] : build.getLockReasons(talent);
     const locked = lockReasons.length > 0;
+    const {level, scores} = getRequirements(talent);
+    // If the level is why it's locked, the reasons already say so
+    const isLevelLocked = locked && (build.plan.level !== null) && (level > build.plan.level);
     const label = granted ? "From background" : (owned ? "Remove" : (locked ? "Locked" : "Add"));
     return {
       owned,
+      needs: escapeHtml(formatNeeds({level: isLevelLocked ? 0 : level, scores})),
       button: `<button type="button" class="talent-add${owned ? " talent-add--added" : ""}" data-add-talent-id="${escapeHtml(talent.id)}" aria-label="${escapeHtml(`${label}: ${talent.name}`)}"${locked || granted ? " disabled" : ""}>${label}</button>`,
       reasons: locked ? `<p class="talent-lock">${lockReasons.map(escapeHtml).join("<br>")}</p>` : ""
     };
@@ -69,6 +72,6 @@
   }
 
   window.CrucibleTalentCard = {
-    ABILITY_RING, getAbbreviation, formatScores, formatNeeds, renderActions, renderAddControls, activateAddButtons
+    ABILITY_RING, getAbbreviation, formatScores, renderActions, renderAddControls, activateAddButtons
   };
 })();

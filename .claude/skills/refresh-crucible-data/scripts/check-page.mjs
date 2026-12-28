@@ -4,7 +4,7 @@
  * data, that both searches show every entry, that a hero's level, background, and connections limit which
  * talents can be added, that builds can be shared and changed from either tool, and that switching tools doesn't lose
  * a build or search.
- * Then save a screenshot of the talent tree.
+ * Check that the page also fits and works on a phone, then save a screenshot of the talent tree.
  *
  *   node check-page.mjs [--page <index.html>] [--screenshot <file.png>]
  *
@@ -59,6 +59,16 @@ function checkPage() {
     if ( !item ) throw new Error(`There's no ${label} tab`);
     item.click();
   };
+
+  /** Find a build that a hero can still reach, because a game update can break some of them before they're repaired. */
+  function findLegalBuild(builds) {
+    const {talentById, nodeById} = window.CrucibleHeroBuild;
+    const {MAX_LEVEL, planOrder} = window.CrucibleBuildRules;
+    const index = builds.findIndex(b => b.talentIds.every(id => talentById.has(id))
+      && !planOrder(b.talentIds.map(id => talentById.get(id)), MAX_LEVEL, nodeById).stuck.length);
+    if ( index < 0 ) throw new Error("None of the builds can be reached");
+    return {index, build: builds[index]};
+  }
 
   function checkTree(label, svg) {
     const nodes = window.TREE_NODES.filter(n => n.onTree);
@@ -198,8 +208,9 @@ function checkPage() {
     expect("explaining the block", document.querySelector("#cb-own-node-panel .talent-lock")?.textContent.includes("connected"), true);
 
     // Removing the talents that a signature depends on leaves it disconnected
-    const signature = window.SIGNATURE_BUILDS[0].talentIds.map(id => talentById.get(id));
-    select.value = "0";
+    const legal = findLegalBuild(window.SIGNATURE_BUILDS);
+    const signature = legal.build.talentIds.map(id => talentById.get(id));
+    select.value = legal.index;
     select.dispatchEvent(new Event("change"));
     expect("disconnected talents in a signature build", document.querySelectorAll("#cb-own-selected .cb-points-warning").length, 0);
     for ( const talent of signature.filter(t => t.placements.every(p => p.type !== "signature")) ) {
@@ -243,6 +254,42 @@ function checkPage() {
     expect("the notice after closing a link", notice.textContent.trim(), "");
     expect("the address after closing a link", window.location.hash, "");
     ownBuild.update({level: null, background: null, talentIds: []});
+
+    // Clearing, customizing, and replacing a build can all be undone
+    const undo = () => document.querySelector(".undo-message button").click();
+    ownBuild.update({level: 3, talentIds: [first.id]});
+    document.getElementById("cb-own-example-clear").click();
+    expect("the number of talents after clearing", getSelected(), 0);
+    undo();
+    expect("the number of talents after undoing", getSelected(), 1);
+
+    document.querySelector('.cb-tab-nav-item[data-tab="prebuilt"]').click();
+    const select = document.getElementById("cb-prebuilt-example-select");
+    const {index, build} = findLegalBuild(window.EXAMPLE_BUILDS);
+    select.value = index;
+    select.dispatchEvent(new Event("change"));
+    document.getElementById("cb-prebuilt-customize").click();
+    expect("showing the customized build", document.getElementById("cb-own-svg").getClientRects().length, 1);
+    expect("the number of talents in a customized build", getSelected(), build.talentIds.length);
+    expect("warnings about a customized build", document.querySelectorAll("#cb-own-points .cb-points-warning").length, 0);
+
+    // Open the order by level. It redraws itself when the build changes.
+    document.getElementById("cb-own-order-card").open = true;
+    ownBuild.update({});
+    const levels = [...document.querySelectorAll("#cb-own-order li")];
+    expect("the number of talents in the order", levels.reduce((sum, li) => sum + li.lastChild.textContent.split(", ").length, 0), build.talentIds.length);
+    expect("talents that don't fit in the order", document.querySelectorAll("#cb-own-order .cb-points-warning").length, 0);
+    document.getElementById("cb-own-order-card").open = false;
+
+    ownBuild.update({level: null, background: null, talentIds: [first.id]});
+    openLink(`#talents=${second.id}`);
+    notice.querySelector('[data-action="keep"]').click();
+    expect("the address after keeping a link", window.location.hash, "");
+    undo();
+    expect("the address after undoing", window.location.hash, `#talents=${second.id}`);
+    notice.querySelector('[data-action="close"]').click();
+    expect("the saved build after undoing", ownBuild.state.talentIds.join(), first.id);
+    ownBuild.update({talentIds: []});
 
     // Every node that isn't a match is faded
     const find = document.getElementById("cb-own-find");
@@ -328,26 +375,90 @@ function checkPage() {
   document.body.appendChild(output);
 }
 
+/** Runs inside the page in a narrow window, so it can't use anything defined outside this function. */
+function checkPhone() {
+  const failures = [];
+  const results = [];
+  const expect = (label, actual, expected) => {
+    if ( actual !== expected ) failures.push(`Phone: ${label} is "${actual}" instead of "${expected}"`);
+  };
+  try {
+    for ( const item of document.querySelectorAll("#tool-nav li") ) {
+      item.click();
+      const extra = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      if ( extra > 0 ) failures.push(`Phone: ${item.textContent} is ${extra}px too wide`);
+    }
+    const svg = document.getElementById("cb-own-svg");
+    const graph = svg.querySelector("#tte-graph");
+    const getView = () => graph.getAttribute("transform").match(/-?[\d.]+(?:e-?\d+)?/g).map(Number);
+    const rect = svg.getBoundingClientRect();
+    const touch = (type, pointerId, x, y) => svg.dispatchEvent(new PointerEvent(type,
+      {pointerId, pointerType: "touch", clientX: rect.left + x, clientY: rect.top + y, bubbles: true}));
+
+    // Drag with one finger, then move two fingers twice as far apart
+    const [x, y, scale] = getView();
+    touch("pointerdown", 1, 100, 100);
+    touch("pointermove", 1, 130, 110);
+    expect("dragging the tree", getView().map(Math.round).join(), [x + 30, y + 10, scale].map(Math.round).join());
+    touch("pointerdown", 2, 180, 110);
+    touch("pointermove", 2, 230, 110);
+    touch("pointerup", 1, 130, 110);
+    touch("pointerup", 2, 230, 110);
+    expect("pinching the tree", (getView()[2] / scale).toFixed(2), "2.00");
+    document.getElementById("cb-own-reset").click();
+
+    // Tap just beside the lowest node. The panel opens across the bottom, so the tree has to move.
+    const node = window.TREE_NODES.filter(n => n.onTree).sort((a, b) => b.point.y - a.point.y)[0];
+    const shape = svg.querySelector(`[data-node-id="${node.id}"]`);
+    const box = shape.getBoundingClientRect();
+    const tap = {pointerId: 3, pointerType: "touch", clientX: box.left + (box.width / 2), clientY: box.bottom + 4, bubbles: true};
+    for ( const type of ["pointerdown", "pointerup", "click"] ) svg.dispatchEvent(new PointerEvent(type, tap));
+    expect("tapping beside a node", shape.classList.contains("tte-node--selected"), true);
+    const panel = document.getElementById("cb-own-node-panel").getBoundingClientRect();
+    expect("the panel covering its node", shape.getBoundingClientRect().bottom > panel.top, false);
+  } catch ( error ) {
+    failures.push(`The phone check stopped early: ${error.message}`);
+  }
+  if ( !failures.length ) results.push("Phone: every tool fits, and the tree can be dragged, pinched, and tapped");
+  const output = document.createElement("div");
+  output.id = "page-check";
+  output.hidden = true;
+  output.dataset.result = encodeURIComponent(JSON.stringify({failures, results}));
+  document.body.appendChild(output);
+}
+
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "crucible-page-check-"));
 try {
   const html = fs.readFileSync(options.page, "utf8");
   const end = html.lastIndexOf("</body>");
   if ( end < 0 ) throw new Error("The page has no closing body tag");
-  const testPage = path.join(tempDir, "page.html");
-  fs.writeFileSync(testPage, `${html.slice(0, end)}<script>window.addEventListener("load", ${checkPage});</script>${html.slice(end)}`);
+  /** Add a check to a copy of the page. */
+  function writePage(name, check) {
+    const file = path.join(tempDir, name);
+    fs.writeFileSync(file, `${html.slice(0, end)}<script>window.addEventListener("load", ${check});</script>${html.slice(end)}`);
+    return file;
+  }
 
-  const openPage = (...extra) => spawnSync(browser, ["--headless=new", "--disable-gpu", "--no-first-run",
-    `--user-data-dir=${path.join(tempDir, "profile")}`, "--window-size=1500,1000", "--virtual-time-budget=8000",
-    ...extra, pathToFileURL(testPage).href], {encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 60000});
+  /** @param {string} size     The window's size. Chrome doesn't allow less than about 500 pixels across. */
+  const openPage = (file, size, ...extra) => spawnSync(browser, ["--headless=new", "--disable-gpu", "--no-first-run",
+    `--user-data-dir=${path.join(tempDir, "profile")}`, `--window-size=${size}`, "--virtual-time-budget=8000",
+    ...extra, pathToFileURL(file).href], {encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 60000});
 
-  const dom = openPage("--dump-dom").stdout ?? "";
-  const encoded = dom.match(/id="page-check"[^>]*data-result="([^"]*)"/)?.[1];
-  if ( !encoded ) throw new Error("The page didn't finish loading, or its scripts have an error");
-  const {failures, results} = JSON.parse(decodeURIComponent(encoded));
+  function runCheck(file, size) {
+    const dom = openPage(file, size, "--dump-dom").stdout ?? "";
+    const encoded = dom.match(/id="page-check"[^>]*data-result="([^"]*)"/)?.[1];
+    if ( !encoded ) throw new Error("The page didn't finish loading, or its scripts have an error");
+    return JSON.parse(decodeURIComponent(encoded));
+  }
+
+  const testPage = writePage("page.html", checkPage);
+  const checks = [runCheck(testPage, "1500,1000"), runCheck(writePage("phone.html", checkPhone), "500,900")];
+  const failures = checks.flatMap(c => c.failures);
+  const results = checks.flatMap(c => c.results);
   for ( const result of results ) console.log(result);
 
   fs.rmSync(options.screenshot, {force: true});
-  openPage(`--screenshot=${options.screenshot}`);
+  openPage(testPage, "1500,1000", `--screenshot=${options.screenshot}`);
   if ( fs.existsSync(options.screenshot) ) console.log(`Screenshot: ${options.screenshot}`);
   else failures.push("Couldn't save the screenshot");
 

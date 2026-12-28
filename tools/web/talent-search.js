@@ -1,7 +1,7 @@
 (function() {
   const {escapeHtml, uniqueSorted, talentMatches} = window.CrucibleUtil;
-  const {ABILITY_COLORS, buildGraph, fitToView, activatePanZoom} = window.CrucibleTreeView;
-  const {formatNeeds, renderActions, renderAddControls, activateAddButtons} = window.CrucibleTalentCard;
+  const {ABILITY_COLORS, buildGraph, fitToView, activatePanZoom, findNode} = window.CrucibleTreeView;
+  const {renderActions, renderAddControls, activateAddButtons} = window.CrucibleTalentCard;
   const {talentById, nodeById, ownBuild} = window.CrucibleHeroBuild;
 
   function matches(talent, {query, tier, type, ability, training, talentIds}) {
@@ -35,7 +35,10 @@
   }
 
   function renderTalentCard(talent) {
-    const {button, reasons, owned} = renderAddControls(talent, ownBuild);
+    const {button, reasons, needs, owned} = renderAddControls(talent, ownBuild);
+    // Until someone starts a build, nearly every talent is locked, so only show the ones they could start with
+    const {level, talents} = ownBuild.plan;
+    const showControls = !reasons || (level !== null) || (talents.length > 0);
     // A signature on two nodes would otherwise repeat its tier and type
     const pills = new Set(talent.placements.flatMap(p => [
       `<span class="pill pill--tier">tier ${escapeHtml(String(p.tier))}</span>`,
@@ -46,10 +49,10 @@
 
     return `
       <div class="talent-card${owned ? " talent-card--added" : ""}" data-talent-id="${escapeHtml(talent.id)}">
-        <div class="talent-card-header"><h3>${escapeHtml(talent.name)}</h3>${button}</div>
-        ${reasons}
+        <div class="talent-card-header"><h3>${escapeHtml(talent.name)}</h3>${showControls ? button : ""}</div>
+        ${showControls ? reasons : ""}
         <div class="pills">${[...pills].join("")}</div>
-        <div class="meta"><span>${escapeHtml(formatNeeds(talent))}</span>${renderSpellcraft(talent)}</div>
+        <div class="meta"><span>${needs}</span>${renderSpellcraft(talent)}</div>
         <p>${escapeHtml(talent.description)}</p>
         ${renderActions(talent.actions)}
       </div>
@@ -213,7 +216,7 @@
 
       svg.addEventListener("click", e => {
         if ( wasDragged() ) return;
-        const id = e.target?.dataset?.nodeId;
+        const id = findNode(e, onTreeNodes, state)?.id;
         if ( !id ) {
           for ( const el of nodeG.querySelectorAll(".tte-node--selected") ) el.classList.remove("tte-node--selected");
           selectedNode = null;

@@ -1,6 +1,7 @@
 (function() {
   const SVG_NS = "http://www.w3.org/2000/svg";
   const STYLE_SIZE = {rect: 22, hex: 26, largeHex: 46, originHex: 70};
+  const TAP_RADIUS = 20; // In pixels
   const ABILITY_COLORS = window.CRUCIBLE_RULES.abilityColors;
 
   function createSvgEl(tag, attrs = {}) {
@@ -76,51 +77,90 @@
   }
 
   /**
-   * Wire up drag-to-pan and wheel-to-zoom on an <svg>, driving state through getState/setState.
+   * Wire up drag-to-pan, wheel-to-zoom, and pinch-to-zoom on an <svg>, driving state through getState/setState.
    * Returns wasDragged(), which callers should check in their click handler to distinguish a
    * drag-end from an intentional click (so panning never accidentally toggles a node).
    */
   function activatePanZoom(svg, g, getState, setState) {
-    let panning = false, moved = false, startX = 0, startY = 0, startTx = 0, startTy = 0;
+    const pointers = new Map(); // The mouse button or fingers that are down
+    let start = null; // Where they were, and the view, when one was last added or removed
+    let moved = false;
 
-    svg.addEventListener("mousedown", e => {
-      panning = true;
-      moved = false;
-      startX = e.clientX;
-      startY = e.clientY;
-      ({tx: startTx, ty: startTy} = getState());
+    /** Get the middle of the pointers, and the distance between the first two. */
+    function getGesture() {
+      const [a, b = a] = [...pointers.values()];
+      return {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y)};
+    }
+
+    function restart() {
+      start = pointers.size ? {...getGesture(), view: getState()} : null;
+    }
+
+    /** Zoom while keeping the same part of the tree under a point on the screen. */
+    function zoomTo(scale, x, y, view, toX = x, toY = y) {
+      const rect = svg.getBoundingClientRect();
+      const newScale = Math.min(Math.max(scale, 0.05), 4);
+      setState({
+        scale: newScale,
+        tx: (toX - rect.left) - (((x - rect.left - view.tx) / view.scale) * newScale),
+        ty: (toY - rect.top) - (((y - rect.top - view.ty) / view.scale) * newScale)
+      });
+    }
+
+    svg.addEventListener("pointerdown", e => {
+      if ( !pointers.size ) moved = false;
+      pointers.set(e.pointerId, {x: e.clientX, y: e.clientY});
+      if ( pointers.size > 1 ) moved = true;
+      restart();
       svg.classList.add("panning");
     });
-    window.addEventListener("mousemove", e => {
-      if ( !panning ) return;
-      if ( (Math.abs(e.clientX - startX) > 3) || (Math.abs(e.clientY - startY) > 3) ) moved = true;
-      const {scale} = getState();
-      setState({tx: startTx + (e.clientX - startX), ty: startTy + (e.clientY - startY), scale});
+    window.addEventListener("pointermove", e => {
+      if ( !pointers.has(e.pointerId) ) return;
+      pointers.set(e.pointerId, {x: e.clientX, y: e.clientY});
+      const now = getGesture();
+      if ( (Math.abs(now.x - start.x) > 3) || (Math.abs(now.y - start.y) > 3) ) moved = true;
+      if ( !moved ) return;
+      const zoom = (start.distance && now.distance) ? now.distance / start.distance : 1;
+      zoomTo(start.view.scale * zoom, start.x, start.y, start.view, now.x, now.y);
     });
-    window.addEventListener("mouseup", () => {
-      panning = false;
-      svg.classList.remove("panning");
-    });
+    for ( const type of ["pointerup", "pointercancel"] ) {
+      window.addEventListener(type, e => {
+        if ( !pointers.delete(e.pointerId) ) return;
+        restart();
+        if ( !pointers.size ) svg.classList.remove("panning");
+      });
+    }
 
     svg.addEventListener("wheel", e => {
       e.preventDefault();
-      const {scale, tx, ty} = getState();
-      const rect = svg.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-      const factor = e.deltaY < 0 ? 1.1 : 0.9;
-      const newScale = Math.min(Math.max(scale * factor, 0.05), 4);
-      setState({
-        scale: newScale,
-        tx: mx - (((mx - tx) / scale) * newScale),
-        ty: my - (((my - ty) / scale) * newScale)
-      });
+      const view = getState();
+      zoomTo(view.scale * (e.deltaY < 0 ? 1.1 : 0.9), e.clientX, e.clientY, view);
     }, {passive: false});
 
     return {wasDragged: () => moved};
   }
 
+  /**
+   * Get the node that was clicked. Nodes are small on a phone, so a tap also counts if it's close to one.
+   * @param {MouseEvent} event
+   * @param {object[]} nodes      The nodes that are drawn
+   * @param {{scale: number, tx: number, ty: number}} view
+   * @returns {object|null}
+   */
+  function findNode(event, nodes, view) {
+    const {nodeId} = event.target.dataset;
+    if ( nodeId ) return nodes.find(n => n.id === nodeId) ?? null;
+    if ( event.pointerType !== "touch" ) return null;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const getDistance = ({point}) => Math.hypot(
+      rect.left + view.tx + (point.x * view.scale) - event.clientX,
+      rect.top + view.ty + (point.y * view.scale) - event.clientY
+    );
+    const nearest = nodes.reduce((a, b) => getDistance(b) < getDistance(a) ? b : a);
+    return getDistance(nearest) <= TAP_RADIUS ? nearest : null;
+  }
+
   window.CrucibleTreeView = {
-    ABILITY_COLORS, buildGraph, fitToView, activatePanZoom
+    ABILITY_COLORS, buildGraph, fitToView, activatePanZoom, findNode
   };
 })();

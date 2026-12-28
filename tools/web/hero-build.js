@@ -136,6 +136,11 @@
       toggle: id => set({
         talentIds: state.talentIds.includes(id) ? state.talentIds.filter(tid => tid !== id) : [...state.talentIds, id]
       }, false),
+      /** Remember the build as it is now. Call the function this returns to put it back. */
+      snapshot() {
+        const saved = state;
+        return () => set(saved, false);
+      },
       /** @param {(change: {loaded: boolean}) => void} listener */
       subscribe: listener => listeners.push(listener),
       /** Why the hero can't take a talent, or an empty list if they can. */
@@ -182,6 +187,19 @@
     ownBuild.load(build?.state ?? EMPTY);
   }
 
+  /** Remember the open build, the saved build, and the address. Call the function this returns to put them back. */
+  function snapshot() {
+    const before = {shared, missing, state: ownBuild.state, saved: readSaved()?.state ?? EMPTY};
+    return () => {
+      shared = false;
+      save(before.saved);
+      shared = before.shared;
+      if ( shared ) save(before.state);
+      missing = before.missing;
+      ownBuild.load(before.state);
+    };
+  }
+
   function leaveShared() {
     shared = false;
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -201,10 +219,20 @@
       leaveShared();
       ownBuild.update({});
     },
+    /**
+     * Replace the person's own build with a copy of another one.
+     * @param {BuildState} state
+     */
+    replace(state) {
+      if ( shared ) leaveShared();
+      save(state);
+      ownBuild.load(state);
+    },
     closeShared() {
       leaveShared();
       open();
     },
+    snapshot,
     open
   };
 
